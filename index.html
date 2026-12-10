@@ -85,9 +85,7 @@
 
   main{flex:1; padding:20px; padding-bottom:32px; max-width:820px; width:100%; margin:0 auto;}
   :root{--largura-padrao-telas:1100px;}
-  main:has(#screen-itens.active),
   main:has(#screen-pessoas.active),
-  main:has(#screen-compras.active),
   main:has(#screen-calculo.active),
   main:has(#screen-perfil.active),
   main:has(#screen-configuracao.active){max-width:var(--largura-padrao-telas);}
@@ -289,6 +287,22 @@
   .transf:last-child{border-bottom:none;}
   .transf .seta{color:var(--muted);}
   .transf .quanto{margin-left:auto; font-family:'JetBrains Mono'; font-weight:700; color:var(--gold); white-space:nowrap;}
+  /* ---------- Linha de lançamento + resultado ---------- */
+  .lanc-linha{display:grid; grid-template-columns:1.7fr 1.2fr 1fr 1.2fr .9fr auto; gap:10px; align-items:end;}
+  .lanc-linha .field{margin-bottom:0; min-width:0;}
+  .lanc-linha .f-btn .btn{width:auto; white-space:nowrap; padding:11px 18px;}
+  @media (max-width:900px){ .lanc-linha{grid-template-columns:1fr 1fr;} .lanc-linha .f-item{grid-column:1 / -1;} .lanc-linha .f-btn{grid-column:1 / -1;} .lanc-linha .f-btn .btn{width:100%;} }
+  @media (max-width:520px){ .lanc-linha{grid-template-columns:1fr;} }
+  .miner-row.editando{background:rgba(232,185,62,0.08); border-radius:10px; padding-left:8px; padding-right:8px;}
+  .res-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px;}
+  .res-card{border:1px solid var(--border); border-radius:12px; padding:14px; background:var(--surface-2);}
+  .res-head{display:flex; align-items:center; gap:10px; font-size:15px; margin-bottom:8px;}
+  .res-row{display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px dashed var(--border); font-size:13.5px;}
+  .res-row.zero{color:var(--muted);}
+  .res-val{font-family:'JetBrains Mono'; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums;}
+  .res-row:not(.zero) .res-val{color:var(--danger);}
+  .res-total{display:flex; justify-content:space-between; gap:10px; padding-top:8px; font-size:12px; color:var(--muted);}
+  .res-total + .res-total{padding-top:4px;}
 </style>
 </head>
 <body>
@@ -364,8 +378,8 @@
     </div>
 
     <nav class="top-tabs">
-      <button class="tab-btn active" data-screen="cadastro" id="tab-cadastro" onclick="abrirGrupo('cadastro')"><span class="ic">📋</span>Cadastro</button>
-      <button class="tab-btn" data-screen="calculo" onclick="switchScreen('calculo')"><span class="ic">▦</span>Cálculo</button>
+      <button class="tab-btn" data-screen="pessoas" onclick="switchScreen('pessoas')"><span class="ic">👥</span>Pessoas</button>
+      <button class="tab-btn active" data-screen="calculo" onclick="switchScreen('calculo')"><span class="ic">▦</span>Cálculo</button>
       <button class="tab-btn" data-screen="perfil" onclick="switchScreen('perfil')"><span class="ic">◎</span>Perfil<span class="tab-badge" id="badge-usuarios" style="display:none; margin-left:4px;"></span></button>
       <button class="tab-btn" data-screen="configuracao" onclick="switchScreen('configuracao')"><span class="ic">⚙</span>Configuração</button>
       <button class="tab-btn" data-screen="help" id="tab-help" onclick="abrirGrupo('help')"><span class="ic">?</span>Help<span class="tab-badge" id="badge-help" style="display:none; margin-left:4px;"></span></button>
@@ -373,27 +387,8 @@
   </div>
 
   <main>
-    <!-- CADASTRO › ITENS (compartilhados por todos os usuários) -->
-    <section id="screen-itens" class="screen active">
-      <div class="subtabs" data-grupo="cadastro"></div>
-      <div class="card" id="item-form-card">
-        <div class="section-title">Cadastrar item</div>
-        <form onsubmit="return handleAddItem(event)">
-          <div class="field"><label>Nome do item</label><input type="text" id="item-nome" required maxlength="80" placeholder="Ex: Carvão, Cerveja, Pão de alho..."></div>
-          <button type="submit" class="btn btn-primary">Cadastrar item</button>
-        </form>
-        <p class="hint" style="text-align:left;">Os itens são compartilhados: todos os usuários enxergam e usam os mesmos itens.</p>
-      </div>
-      <div class="card">
-        <div class="section-title">Itens cadastrados <span class="counter-badge" id="contador-itens">0</span></div>
-        <div class="field"><input type="text" id="item-busca" placeholder="Buscar item..." oninput="renderItens()"></div>
-        <div id="itens-list"></div>
-      </div>
-    </section>
-
-    <!-- CADASTRO › PESSOAS (individual de cada usuário) -->
+    <!-- PESSOAS (individual de cada usuário) -->
     <section id="screen-pessoas" class="screen">
-      <div class="subtabs" data-grupo="cadastro"></div>
       <div class="card">
         <div class="section-title">Cadastrar pessoa</div>
         <form onsubmit="return handleAddPessoa(event)">
@@ -408,50 +403,36 @@
       </div>
     </section>
 
-    <!-- CADASTRO › COMPRAS -->
-    <section id="screen-compras" class="screen">
-      <div class="subtabs" data-grupo="cadastro"></div>
+    <!-- CÁLCULO (tela única: lançamentos + resultado) -->
+    <section id="screen-calculo" class="screen active">
       <div class="card">
-        <div class="section-title">Cadastrar compra</div>
-        <div id="compra-aviso" class="hint" style="display:none; text-align:left; margin:0 0 12px;"></div>
-        <form onsubmit="return handleAddCompra(event)" id="compra-form">
-          <div class="field"><label>Pessoa</label><select id="compra-pessoa" required></select></div>
-          <div class="field">
-            <label>Item</label>
-            <input type="text" id="compra-item" list="lista-itens" required placeholder="Digite ou escolha um item" autocomplete="off">
-            <datalist id="lista-itens"></datalist>
+        <div class="section-title">Lançamentos <span class="counter-badge" id="contador-lanc">0</span></div>
+        <div id="lanc-aviso" class="hint" style="display:none; text-align:left; margin:0 0 12px;"></div>
+        <form id="lanc-form" onsubmit="return handleSalvarLancamento(event)">
+          <div class="lanc-linha">
+            <div class="field f-item"><label>Item</label><input type="text" id="lanc-item" maxlength="80" placeholder="Ex: Iogurte" autocomplete="off"></div>
+            <div class="field"><label>Pessoa</label><select id="lanc-p1" onchange="atualizarOpcoesP2()"></select></div>
+            <div class="field">
+              <label>Ação</label>
+              <select id="lanc-tipo" onchange="atualizarOpcoesP2()">
+                <option value="deve">deve para</option>
+                <option value="dividir">dividir com</option>
+              </select>
+            </div>
+            <div class="field"><label id="lanc-p2-label">Para quem</label><select id="lanc-p2"></select></div>
+            <div class="field f-valor"><label>Valor (R$)</label><input type="text" id="lanc-valor" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+            <div class="f-btn"><button type="submit" class="btn btn-primary" id="lanc-btn">Adicionar</button></div>
           </div>
-          <div class="grid2">
-            <div class="field"><label>Quantidade</label><input type="number" id="compra-qtd" step="any" min="0.001" value="1" required oninput="atualizarTotalCompra()"></div>
-            <div class="field"><label>Valor unitário (R$)</label><input type="number" id="compra-valor" step="any" min="0" required placeholder="0,00" inputmode="decimal" oninput="atualizarTotalCompra()"></div>
-          </div>
-          <div class="field"><label>Data</label><input type="date" id="compra-data" required></div>
-          <div class="total-preview"><span>Total desta compra</span><b id="compra-total">R$ 0,00</b></div>
-          <button type="submit" class="btn btn-primary">Cadastrar compra</button>
-          <div class="error-msg" id="compra-error"></div>
+          <div class="error-msg" id="lanc-error"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="lanc-cancelar" style="display:none; margin-top:10px;" onclick="cancelarEdicaoLanc()">Cancelar edição</button>
         </form>
-      </div>
-      <div class="card">
-        <div class="section-title">Compras lançadas <span class="counter-badge" id="contador-compras">0</span></div>
-        <div class="field">
-          <label>Filtrar por pessoa</label>
-          <select id="compras-filtro-pessoa" onchange="renderCompras()"><option value="">Todas</option></select>
-        </div>
-        <div id="compras-resumo" class="hint" style="text-align:left; margin:0 0 6px;"></div>
-        <div id="compras-list"></div>
-      </div>
-    </section>
-
-    <!-- CÁLCULO -->
-    <section id="screen-calculo" class="screen">
-      <div class="card">
-        <div class="section-title">Quem participa da divisão</div>
-        <div class="chips" id="calc-participantes"></div>
-        <div class="grid2" style="margin-top:14px;">
-          <div class="field" style="margin-bottom:0;"><label>De (opcional)</label><input type="date" id="calc-de" onchange="renderCalculo()"></div>
-          <div class="field" style="margin-bottom:0;"><label>Até (opcional)</label><input type="date" id="calc-ate" onchange="renderCalculo()"></div>
-        </div>
-        <p class="hint" style="text-align:left;">Só as pessoas marcadas entram na conta (inclusive as compras delas). O total é dividido igualmente entre elas.</p>
+        <p class="hint" style="text-align:left;">
+          <b>deve para:</b> a pessoa da esquerda deve o valor à pessoa da direita.
+          <b>dividir com:</b> a pessoa da esquerda pagou o valor e ele é dividido igualmente com todos (ou com uma pessoa), incluindo ela mesma.
+        </p>
+        <div id="lanc-resumo" class="hint" style="text-align:left; margin:14px 0 4px;"></div>
+        <div id="lanc-lista"></div>
+        <button type="button" class="btn btn-danger btn-sm" id="lanc-limpar" style="margin-top:12px; display:none;" onclick="limparLancamentos()">Apagar todos os lançamentos</button>
       </div>
       <div id="resultado-calculo"></div>
     </section>
@@ -526,16 +507,6 @@
         <div class="error-msg" id="config-planos-error"></div>
       </div>
 
-      <div class="card" id="config-permissoes-card" style="display:none;">
-        <div class="section-title">Permissões de cadastro (somente Criador)</div>
-        <p class="hint" style="margin-bottom:14px; text-align:left;">
-          Controla se usuários comuns podem cadastrar itens (que são compartilhados por todos).
-          O Criador sempre tem acesso, independente dessa configuração.
-        </p>
-        <div class="field"><label class="check-line"><input type="checkbox" id="config-permitir-itens" checked> Usuários podem cadastrar itens</label></div>
-        <button type="button" class="btn btn-primary" onclick="salvarConfiguracoes()">Salvar permissões</button>
-      </div>
-
       <div class="card" id="config-help-memo-card" style="display:none;">
         <div class="section-title">Memo do Help (somente Criador)</div>
         <p class="hint" style="margin-bottom:10px; text-align:left;">
@@ -599,33 +570,29 @@
 /* =========================================================
    VERSÃO DO APP — aumente esse número a cada atualização
    ========================================================= */
-const APP_VERSION = 'v1';
+const APP_VERSION = 'v3';
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'LaliContas ' + APP_VERSION);
 document.querySelectorAll('.version-tag-top').forEach(el => el.textContent = APP_VERSION);
 
 /* =========================================================
    CONFIGURAÇÃO DO SUPABASE
-   Mesmo projeto do LaliCoin (as tabelas do LaliContas começam com "contas_").
-   Se preferir um projeto novo, troque os dois valores abaixo.
+   Projeto Supabase próprio do LaliContas (tabelas "contas_").
+   Só a chave publishable pode ficar aqui — nunca a secret/service_role.
    ========================================================= */
-const SUPABASE_URL = "https://dwrefskkbntdrfzedjyg.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_POMRje_CHGZ9bfZJOn5yWw_swwws4px";
+const SUPABASE_URL = "https://katctestufryawmsgqlh.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_2thU6r7Hf4Dq2EUsGtOTTg_UWkOKSd7";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let currentUser = null;
 let currentProfile = null;
 let currentConfig = null;
 let allProfiles = [];
-let itens = [];
 let pessoas = [];
-let compras = [];
+let lancamentos = [];
 let contatos = [];
 let contatosPendentes = 0;
-let permItens = true;
-let editingItemId = null;
 let editingPessoaId = null;
-let editingCompraId = null;
-let calcDesmarcadas = new Set();
+let editingLancId = null;
 let ultimoCalculo = null;
 let trialTimer = null;
 
@@ -667,7 +634,6 @@ function iniciais(nome){
 }
 function chaveNome(s){ return String(s || '').trim().toLowerCase(); }
 function nomePessoa(id){ return pessoas.find(p => p.id === id)?.nome || '—'; }
-function nomeItem(id){ return itens.find(i => i.id === id)?.nome || '—'; }
 
 /* ---------------- CPF ---------------- */
 function mascaraCpf(input){
@@ -694,17 +660,12 @@ function validarCpf(cpf){
 
 /* ---------------- Navegação: abas principais + sub-abas ---------------- */
 const GRUPOS_TELAS = {
-  cadastro: [
-    { tela: 'itens', rotulo: 'Itens', ic: '📦' },
-    { tela: 'pessoas', rotulo: 'Pessoas', ic: '👥' },
-    { tela: 'compras', rotulo: 'Compras', ic: '🛒' },
-  ],
   help: [
     { tela: 'help-explicativo', rotulo: 'Explicativo do sistema', ic: '📖' },
     { tela: 'contato', rotulo: 'Contato', ic: '✉' },
   ],
 };
-let telaAtual = 'itens';
+let telaAtual = 'calculo';
 const ultimaSubTela = {};
 
 function grupoDaTela(nome){
@@ -751,19 +712,9 @@ function switchScreen(name){
   window.scrollTo(0, 0);
 
   if (name === 'perfil' && currentProfile?.tipo === 'C') loadUsuarios();
-  if (name === 'itens') loadItens();
-  if (name === 'pessoas') loadPessoas();
-  if (name === 'compras') carregarDadosCompras();
+  if (name === 'pessoas' || name === 'calculo') carregarPessoasLanc();
   if (name === 'help-explicativo') renderHelpExplicativo();
   if (name === 'contato') loadContatos();
-  if (name === 'calculo'){
-    document.getElementById('resultado-calculo').innerHTML = '<div class="card"><div class="empty-state">Carregando dados atualizados...</div></div>';
-    (async () => {
-      await Promise.all([loadItens(), loadPessoas()]);
-      await loadCompras();
-      renderCalculo();
-    })();
-  }
 }
 
 /* ---------------- Auth ---------------- */
@@ -824,8 +775,7 @@ async function handleSignup(e){
 async function handleLogout(){
   await supabaseClient.auth.signOut();
   currentUser = null; currentProfile = null;
-  itens = []; pessoas = []; compras = []; contatos = []; contatosPendentes = 0;
-  calcDesmarcadas = new Set();
+  pessoas = []; lancamentos = []; contatos = []; contatosPendentes = 0;
   atualizarUsuarioTopo();
   if (trialTimer){ clearInterval(trialTimer); trialTimer = null; }
   atualizarBadgeContatos();
@@ -893,7 +843,6 @@ async function onAuthReady(user){
   pill.classList.toggle('creator', isCreator);
   atualizarPlanoPill(profile, isCreator);
   atualizarUsuarioTopo();
-  aplicarPermissaoItens();
   if (isCreator) loadContatos();
 
   document.getElementById('perfil-nome').value = profile?.nome || '';
@@ -903,7 +852,6 @@ async function onAuthReady(user){
 
   document.getElementById('perfil-usuarios-card').style.display = isCreator ? 'block' : 'none';
   document.getElementById('config-planos-card').style.display = isCreator ? 'block' : 'none';
-  document.getElementById('config-permissoes-card').style.display = isCreator ? 'block' : 'none';
   document.getElementById('config-planos-preview-card').style.display = isCreator ? 'block' : 'none';
   if (!isCreator) document.getElementById('config-planos-preview').innerHTML = '';
   document.getElementById('config-help-memo-card').style.display = isCreator ? 'block' : 'none';
@@ -923,11 +871,9 @@ async function onAuthReady(user){
   }
 
   aplicarTema(profile?.tema || 'escuro');
-  document.getElementById('compra-data').value = hojeISO();
   renderSubtabs();
-  await Promise.all([loadItens(), loadPessoas()]);
-  await loadCompras();
   ajustarEspacoCabecalho();
+  switchScreen('calculo');
 }
 
 /* ---------------- Teste grátis ---------------- */
@@ -984,7 +930,7 @@ async function ativarTrialGratis(){
 /* ---------------- Configurações / Planos / Pix ---------------- */
 async function carregarConfiguracoes(){
   const { data } = await supabaseClient.from('contas_config').select('*').eq('id', 1).maybeSingle();
-  currentConfig = data || { valor_mensal: 10, valor_trimestral: 25, valor_anual: 40, chave_pix: '', nome_recebedor: '', cidade_recebedor: '', dias_trial_free: 7, permitir_cadastro_itens: true };
+  currentConfig = data || { valor_mensal: 10, valor_trimestral: 25, valor_anual: 40, chave_pix: '', nome_recebedor: '', cidade_recebedor: '', dias_trial_free: 7 };
 }
 function preencherFormConfiguracoes(){
   const c = currentConfig || {};
@@ -996,7 +942,6 @@ function preencherFormConfiguracoes(){
   document.getElementById('config-chave-pix').value = c.chave_pix || '';
   document.getElementById('config-nome-recebedor').value = c.nome_recebedor || '';
   document.getElementById('config-cidade-recebedor').value = c.cidade_recebedor || '';
-  document.getElementById('config-permitir-itens').checked = c.permitir_cadastro_itens !== false;
   renderPlanos('config-planos-preview');
 }
 async function salvarConfiguracoes(){
@@ -1010,7 +955,6 @@ async function salvarConfiguracoes(){
   const chave_pix = document.getElementById('config-chave-pix').value.trim();
   const nome_recebedor = document.getElementById('config-nome-recebedor').value.trim();
   const cidade_recebedor = document.getElementById('config-cidade-recebedor').value.trim();
-  const permitir_cadastro_itens = document.getElementById('config-permitir-itens').checked;
 
   if (isNaN(dias_trial_free) || dias_trial_free < 1){
     errEl.textContent = 'Informe um número válido de dias de teste grátis (mínimo 1).';
@@ -1026,7 +970,7 @@ async function salvarConfiguracoes(){
   const { data, error } = await supabaseClient.from('contas_config').update({
     dias_trial_free, valor_mensal, valor_trimestral, valor_anual,
     chave_pix: chave_pix || null, nome_recebedor: nome_recebedor || null, cidade_recebedor: cidade_recebedor || null,
-    permitir_cadastro_itens, updated_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   }).eq('id', 1).select();
 
   if (error || !data || !data.length){
@@ -1034,10 +978,9 @@ async function salvarConfiguracoes(){
     errEl.style.display = 'block';
     return;
   }
-  currentConfig = { ...currentConfig, dias_trial_free, valor_mensal, valor_trimestral, valor_anual, chave_pix, nome_recebedor, cidade_recebedor, permitir_cadastro_itens };
+  currentConfig = { ...currentConfig, dias_trial_free, valor_mensal, valor_trimestral, valor_anual, chave_pix, nome_recebedor, cidade_recebedor };
   showToast('Configuração salva.');
   renderPlanos('config-planos-preview');
-  aplicarPermissaoItens();
 }
 
 function crc16Pix(str){
@@ -1540,116 +1483,6 @@ async function excluirContato(id){
 }
 
 /* =========================================================
-   ITENS — compartilhados entre todos os usuários
-   ========================================================= */
-function aplicarPermissaoItens(){
-  const isCreator = currentProfile?.tipo === 'C';
-  permItens = isCreator || currentConfig?.permitir_cadastro_itens !== false;
-  const card = document.getElementById('item-form-card');
-  if (card) card.style.display = permItens ? 'block' : 'none';
-}
-
-async function loadItens(){
-  const { data } = await supabaseClient.from('contas_itens').select('*').order('nome');
-  itens = data || [];
-  renderItens();
-  popularItensCompra();
-}
-
-function podeMexerNoItem(it){
-  return currentProfile?.tipo === 'C' || it.criado_por === currentUser?.id;
-}
-
-function renderItens(){
-  document.getElementById('contador-itens').textContent = itens.length;
-  const filtro = chaveNome(document.getElementById('item-busca')?.value);
-  const lista = itens.filter(i => chaveNome(i.nome).includes(filtro));
-  const box = document.getElementById('itens-list');
-  if (!lista.length){
-    box.innerHTML = `<div class="empty-state">${itens.length ? 'Nenhum item encontrado.' : 'Nenhum item cadastrado ainda.'}</div>`;
-    return;
-  }
-  box.innerHTML = lista.map(i => {
-    if (i.id === editingItemId){
-      return `
-        <div class="miner-row" style="flex-direction:column; align-items:stretch; gap:8px;">
-          <div class="field" style="margin-bottom:0;"><label>Nome</label><input type="text" id="edit-item-nome-${i.id}" value="${escapeHtml(i.nome)}" maxlength="80"></div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="salvarEdicaoItem('${i.id}')">Salvar</button>
-            <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="editingItemId=null; renderItens();">Cancelar</button>
-          </div>
-        </div>`;
-    }
-    const meu = i.criado_por === currentUser?.id;
-    const pode = podeMexerNoItem(i);
-    return `
-      <div class="miner-row">
-        <div class="miner-info">
-          <div class="avatar">📦</div>
-          <div class="miner-info-text"><div class="name">${escapeHtml(i.nome)}${meu ? '<span class="tag-meu">meu</span>' : ''}</div></div>
-        </div>
-        ${pode ? `<div class="miner-actions">
-          <button class="icon-btn" onclick="editingItemId='${i.id}'; renderItens();" title="Editar">✎</button>
-          <button class="icon-btn" onclick="excluirItem('${i.id}')" title="Remover">✕</button>
-        </div>` : ''}
-      </div>`;
-  }).join('');
-}
-
-async function handleAddItem(e){
-  e.preventDefault();
-  const campo = document.getElementById('item-nome');
-  const nome = campo.value.trim().replace(/\s+/g, ' ');
-  if (!nome) return false;
-  if (itens.some(i => chaveNome(i.nome) === chaveNome(nome))){
-    showToast('Esse item já está cadastrado.');
-    return false;
-  }
-  const { error } = await supabaseClient.from('contas_itens').insert({ nome, criado_por: currentUser.id });
-  if (error){
-    showToast(error.code === '23505' ? 'Esse item já está cadastrado.' : 'Erro ao cadastrar o item: ' + error.message);
-    return false;
-  }
-  campo.value = '';
-  showToast('Item cadastrado.');
-  await loadItens();
-  return false;
-}
-
-async function salvarEdicaoItem(id){
-  const nome = document.getElementById('edit-item-nome-' + id).value.trim().replace(/\s+/g, ' ');
-  if (!nome){ showToast('Informe o nome do item.'); return; }
-  if (itens.some(i => i.id !== id && chaveNome(i.nome) === chaveNome(nome))){
-    showToast('Já existe outro item com esse nome.');
-    return;
-  }
-  const { data, error } = await supabaseClient.from('contas_itens').update({ nome }).eq('id', id).select();
-  if (error){
-    showToast(error.code === '23505' ? 'Já existe outro item com esse nome.' : 'Erro ao salvar: ' + error.message);
-    return;
-  }
-  if (!data || !data.length){ showToast('Nada foi salvo — você só edita os itens que cadastrou.'); return; }
-  editingItemId = null;
-  showToast('Item atualizado.');
-  await loadItens();
-}
-
-async function excluirItem(id){
-  const it = itens.find(i => i.id === id);
-  if (!it || !confirm(`Remover o item "${it.nome}"?`)) return;
-  const { data, error } = await supabaseClient.from('contas_itens').delete().eq('id', id).select();
-  if (error){
-    showToast(error.code === '23503'
-      ? 'Esse item já foi usado em compras e não pode ser removido.'
-      : 'Erro ao remover: ' + error.message);
-    return;
-  }
-  if (!data || !data.length){ showToast('Nada foi removido — você só remove os itens que cadastrou.'); return; }
-  showToast('Item removido.');
-  await loadItens();
-}
-
-/* =========================================================
    PESSOAS — individuais de cada usuário
    ========================================================= */
 async function loadPessoas(){
@@ -1657,7 +1490,7 @@ async function loadPessoas(){
   const { data } = await supabaseClient.from('contas_pessoas').select('*').eq('user_id', currentUser.id).order('nome');
   pessoas = data || [];
   renderPessoas();
-  popularPessoasCompra();
+  popularSelectsLanc();
 }
 
 function renderPessoas(){
@@ -1678,14 +1511,14 @@ function renderPessoas(){
           </div>
         </div>`;
     }
-    const qtdCompras = compras.filter(c => c.pessoa_id === p.id).length;
+    const qtdLanc = lancamentos.filter(l => l.pessoa_id === p.id || l.pessoa2_id === p.id).length;
     return `
       <div class="miner-row">
         <div class="miner-info">
           <div class="avatar">${escapeHtml(iniciais(p.nome))}</div>
           <div class="miner-info-text">
             <div class="name">${escapeHtml(p.nome)}</div>
-            <div class="stats">${qtdCompras} compra(s)</div>
+            <div class="stats">${qtdLanc} lançamento(s)</div>
           </div>
         </div>
         <div class="miner-actions">
@@ -1736,336 +1569,308 @@ async function salvarEdicaoPessoa(id){
 async function excluirPessoa(id){
   const p = pessoas.find(x => x.id === id);
   if (!p) return;
-  const qtd = compras.filter(c => c.pessoa_id === id).length;
-  const aviso = qtd ? `\n\nAs ${qtd} compra(s) lançadas para ela também serão removidas.` : '';
+  const qtd = lancamentos.filter(l => l.pessoa_id === id || l.pessoa2_id === id).length;
+  const aviso = qtd ? `\n\nOs ${qtd} lançamento(s) em que ela aparece também serão removidos.` : '';
   if (!confirm(`Remover "${p.nome}"?${aviso}`)) return;
   const { error } = await supabaseClient.from('contas_pessoas').delete().eq('id', id).eq('user_id', currentUser.id);
   if (error){ showToast('Erro ao remover: ' + error.message); return; }
-  calcDesmarcadas.delete(id);
   showToast('Pessoa removida.');
   await loadPessoas();
-  await loadCompras();
+  await loadLancamentos();
 }
 
 /* =========================================================
-   COMPRAS — pessoa + item + quantidade + valor unitário
+   LANÇAMENTOS — Item · Pessoa · (deve para | dividir com) · Pessoa/Todos · Valor
    ========================================================= */
-async function carregarDadosCompras(){
-  await Promise.all([loadItens(), loadPessoas()]);
-  await loadCompras();
+function parseValorBR(txt){
+  let s = String(txt || '').replace(/R\$|\s/g, '');
+  if (!s) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); // 1.500 = mil e quinhentos
+  const n = Number(s);
+  return isFinite(n) ? n : NaN;
 }
 
-async function loadCompras(){
+async function carregarPessoasLanc(){
+  await loadPessoas();
+  await loadLancamentos();
+}
+
+async function loadLancamentos(){
   if (!currentUser) return;
-  const { data } = await supabaseClient.from('contas_compras').select('*').eq('user_id', currentUser.id)
-    .order('data', { ascending: false }).order('created_at', { ascending: false });
-  compras = data || [];
-  renderCompras();
+  const { data, error } = await supabaseClient.from('contas_lancamentos').select('*')
+    .eq('user_id', currentUser.id).order('created_at', { ascending: true });
+  if (error){
+    showToast('Não foi possível carregar os lançamentos: ' + error.message);
+    lancamentos = [];
+  } else {
+    lancamentos = data || [];
+  }
+  renderLancamentos();
+  renderResultado();
   renderPessoas();
 }
 
-function popularPessoasCompra(){
-  const sel = document.getElementById('compra-pessoa');
-  if (sel){
-    const atual = sel.value;
-    sel.innerHTML = pessoas.length
-      ? pessoas.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('')
-      : '<option value="">Cadastre uma pessoa primeiro</option>';
-    if (atual && pessoas.some(p => p.id === atual)) sel.value = atual;
-  }
-  const filtro = document.getElementById('compras-filtro-pessoa');
-  if (filtro){
-    const atualF = filtro.value;
-    filtro.innerHTML = '<option value="">Todas</option>' + pessoas.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('');
-    if (atualF && pessoas.some(p => p.id === atualF)) filtro.value = atualF;
-  }
-  atualizarAvisoCompra();
-}
-function popularItensCompra(){
-  const dl = document.getElementById('lista-itens');
-  if (dl) dl.innerHTML = itens.map(i => `<option value="${escapeHtml(i.nome)}"></option>`).join('');
-  atualizarAvisoCompra();
-}
-function atualizarAvisoCompra(){
-  const aviso = document.getElementById('compra-aviso');
-  const form = document.getElementById('compra-form');
-  if (!aviso || !form) return;
-  const faltas = [];
-  if (!pessoas.length) faltas.push('uma pessoa (Cadastro › Pessoas)');
-  if (!itens.length) faltas.push('um item (Cadastro › Itens)');
-  if (faltas.length){
-    aviso.textContent = 'Para lançar uma compra, cadastre antes ' + faltas.join(' e ') + '.';
+function popularSelectsLanc(){
+  const s1 = document.getElementById('lanc-p1');
+  if (!s1) return;
+  const atual = s1.value;
+  s1.innerHTML = pessoas.length
+    ? pessoas.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('')
+    : '<option value="">—</option>';
+  if (atual && pessoas.some(p => p.id === atual)) s1.value = atual;
+  atualizarOpcoesP2();
+
+  const aviso = document.getElementById('lanc-aviso');
+  if (pessoas.length < 2){
+    aviso.textContent = 'Cadastre pelo menos 2 pessoas na aba Pessoas para lançar.';
     aviso.style.display = 'block';
   } else {
     aviso.style.display = 'none';
   }
 }
 
-function atualizarTotalCompra(){
-  const q = parseFloat(document.getElementById('compra-qtd').value);
-  const v = parseFloat(document.getElementById('compra-valor').value);
-  const total = (isNaN(q) || isNaN(v)) ? 0 : centavos(q, v) / 100;
-  document.getElementById('compra-total').textContent = brl(total);
+function atualizarOpcoesP2(){
+  const s1 = document.getElementById('lanc-p1');
+  const s2 = document.getElementById('lanc-p2');
+  const tipo = document.getElementById('lanc-tipo').value;
+  if (!s1 || !s2) return;
+  const atual = s2.value;
+  let html = tipo === 'dividir' ? '<option value="todos">Todos</option>' : '';
+  html += pessoas.filter(p => p.id !== s1.value)
+    .map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('');
+  s2.innerHTML = html || '<option value="">—</option>';
+  if (atual && [...s2.options].some(o => o.value === atual)) s2.value = atual;
+  document.getElementById('lanc-p2-label').textContent = tipo === 'dividir' ? 'Com quem' : 'Para quem';
 }
 
-function renderCompras(){
-  document.getElementById('contador-compras').textContent = compras.length;
-  const filtroId = document.getElementById('compras-filtro-pessoa')?.value || '';
-  const lista = compras.filter(c => !filtroId || c.pessoa_id === filtroId);
-  const box = document.getElementById('compras-list');
-  const resumo = document.getElementById('compras-resumo');
+function textoP2(l){
+  return (l.tipo === 'dividir' && !l.pessoa2_id) ? 'todos' : nomePessoa(l.pessoa2_id);
+}
 
-  const somaCent = lista.reduce((s, c) => s + centavos(c.quantidade, c.valor_unitario), 0);
-  resumo.textContent = lista.length ? `${lista.length} compra(s) · total ${brlCent(somaCent)}` : '';
-
-  if (!lista.length){
-    box.innerHTML = `<div class="empty-state">${compras.length ? 'Nenhuma compra para essa pessoa.' : 'Nenhuma compra lançada ainda.'}</div>`;
+function renderLancamentos(){
+  document.getElementById('contador-lanc').textContent = lancamentos.length;
+  const resumo = document.getElementById('lanc-resumo');
+  const box = document.getElementById('lanc-lista');
+  const limpar = document.getElementById('lanc-limpar');
+  if (!lancamentos.length){
+    resumo.textContent = '';
+    box.innerHTML = '<div class="empty-state">Nenhum lançamento ainda. Preencha a linha acima e clique em Adicionar.</div>';
+    limpar.style.display = 'none';
     return;
   }
-
-  box.innerHTML = lista.map(c => {
-    if (c.id === editingCompraId){
-      const optP = pessoas.map(p => `<option value="${p.id}" ${p.id === c.pessoa_id ? 'selected' : ''}>${escapeHtml(p.nome)}</option>`).join('');
-      const optI = itens.map(i => `<option value="${i.id}" ${i.id === c.item_id ? 'selected' : ''}>${escapeHtml(i.nome)}</option>`).join('');
-      return `
-        <div class="miner-row" style="flex-direction:column; align-items:stretch; gap:8px;">
-          <div class="field" style="margin-bottom:0;"><label>Pessoa</label><select id="edit-compra-pessoa-${c.id}">${optP}</select></div>
-          <div class="field" style="margin-bottom:0;"><label>Item</label><select id="edit-compra-item-${c.id}">${optI}</select></div>
-          <div class="grid2">
-            <div class="field" style="margin-bottom:0;"><label>Quantidade</label><input type="number" step="any" min="0.001" id="edit-compra-qtd-${c.id}" value="${c.quantidade}"></div>
-            <div class="field" style="margin-bottom:0;"><label>Valor unitário (R$)</label><input type="number" step="any" min="0" id="edit-compra-valor-${c.id}" value="${c.valor_unitario}"></div>
-          </div>
-          <div class="field" style="margin-bottom:0;"><label>Data</label><input type="date" id="edit-compra-data-${c.id}" value="${String(c.data).slice(0, 10)}"></div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="salvarEdicaoCompra('${c.id}')">Salvar</button>
-            <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="editingCompraId=null; renderCompras();">Cancelar</button>
-          </div>
-        </div>`;
-    }
-    const total = centavos(c.quantidade, c.valor_unitario);
+  const soma = lancamentos.reduce((s, l) => s + Math.round(Number(l.valor) * 100), 0);
+  resumo.textContent = `${lancamentos.length} lançamento(s) · total lançado ${brlCent(soma)}`;
+  limpar.style.display = 'inline-flex';
+  box.innerHTML = lancamentos.map((l, i) => {
+    const acao = l.tipo === 'dividir' ? 'dividir com' : 'deve para';
     return `
-      <div class="miner-row">
+      <div class="miner-row ${l.id === editingLancId ? 'editando' : ''}">
         <div class="miner-info">
-          <div class="avatar">${escapeHtml(iniciais(nomePessoa(c.pessoa_id)))}</div>
+          <div class="avatar">${i + 1}</div>
           <div class="miner-info-text">
-            <div class="name">${escapeHtml(nomeItem(c.item_id))} × ${fmtQtd(c.quantidade)}</div>
-            <div class="stats">${escapeHtml(nomePessoa(c.pessoa_id))} · ${brl(c.valor_unitario)} cada · ${fmtData(c.data)}</div>
+            <div class="name">${escapeHtml(l.item)}</div>
+            <div class="stats">${escapeHtml(nomePessoa(l.pessoa_id))} · ${acao} · ${escapeHtml(textoP2(l))}</div>
           </div>
         </div>
-        <div class="valor-total">${brlCent(total)}</div>
+        <div class="valor-total">${brl(l.valor)}</div>
         <div class="miner-actions">
-          <button class="icon-btn" onclick="editingCompraId='${c.id}'; renderCompras();" title="Editar">✎</button>
-          <button class="icon-btn" onclick="excluirCompra('${c.id}')" title="Remover">✕</button>
+          <button class="icon-btn" onclick="iniciarEdicaoLanc('${l.id}')" title="Editar">✎</button>
+          <button class="icon-btn" onclick="excluirLancamento('${l.id}')" title="Remover">✕</button>
         </div>
       </div>`;
   }).join('');
 }
 
-async function handleAddCompra(e){
+async function handleSalvarLancamento(e){
   e.preventDefault();
-  const errEl = document.getElementById('compra-error');
+  const errEl = document.getElementById('lanc-error');
   errEl.style.display = 'none';
   const erro = msg => { errEl.textContent = msg; errEl.style.display = 'block'; return false; };
 
-  const pessoa_id = document.getElementById('compra-pessoa').value;
-  const nomeItemDigitado = document.getElementById('compra-item').value.trim();
-  const quantidade = parseFloat(document.getElementById('compra-qtd').value);
-  const valor_unitario = parseFloat(document.getElementById('compra-valor').value);
-  const data = document.getElementById('compra-data').value;
+  const item = document.getElementById('lanc-item').value.trim().replace(/\s+/g, ' ');
+  const p1 = document.getElementById('lanc-p1').value;
+  const tipo = document.getElementById('lanc-tipo').value;
+  const p2 = document.getElementById('lanc-p2').value;
+  const valor = parseValorBR(document.getElementById('lanc-valor').value);
 
-  if (!pessoa_id) return erro('Cadastre e escolha uma pessoa.');
-  const item = itens.find(i => chaveNome(i.nome) === chaveNome(nomeItemDigitado));
-  if (!item) return erro('Escolha um item que esteja cadastrado (Cadastro › Itens).');
-  if (isNaN(quantidade) || quantidade <= 0) return erro('Informe uma quantidade maior que zero.');
-  if (isNaN(valor_unitario) || valor_unitario < 0) return erro('Informe o valor unitário.');
-  if (!data) return erro('Informe a data da compra.');
+  if (pessoas.length < 2) return erro('Cadastre pelo menos 2 pessoas na aba Pessoas.');
+  if (!item) return erro('Digite o item.');
+  if (!p1) return erro('Escolha a pessoa.');
+  if (!p2) return erro(tipo === 'dividir' ? 'Escolha com quem dividir.' : 'Escolha para quem ela deve.');
+  if (p2 === p1) return erro('Não é possível escolher a mesma pessoa.');
+  if (isNaN(valor) || Math.round(valor * 100) <= 0) return erro('Digite um valor maior que zero (ex: 30,00).');
 
-  const { error } = await supabaseClient.from('contas_compras').insert({
-    user_id: currentUser.id, pessoa_id, item_id: item.id, quantidade, valor_unitario, data,
-  });
-  if (error) return erro('Erro ao cadastrar a compra: ' + error.message);
+  const payload = { item, pessoa_id: p1, tipo, pessoa2_id: p2 === 'todos' ? null : p2, valor: Math.round(valor * 100) / 100 };
+  let error;
+  if (editingLancId){
+    ({ error } = await supabaseClient.from('contas_lancamentos').update(payload).eq('id', editingLancId).eq('user_id', currentUser.id));
+  } else {
+    ({ error } = await supabaseClient.from('contas_lancamentos').insert({ ...payload, user_id: currentUser.id }));
+  }
+  if (error) return erro('Erro ao salvar: ' + error.message);
 
-  // mantém a pessoa e a data (lançamentos em sequência); limpa o resto
-  document.getElementById('compra-item').value = '';
-  document.getElementById('compra-qtd').value = '1';
-  document.getElementById('compra-valor').value = '';
-  atualizarTotalCompra();
-  document.getElementById('compra-item').focus();
-  showToast('Compra cadastrada.');
-  await loadCompras();
+  const foiEdicao = !!editingLancId;
+  editingLancId = null;
+  atualizarBotaoLanc();
+  // mantém pessoa / ação / com quem (lançamentos em sequência); limpa item e valor
+  document.getElementById('lanc-item').value = '';
+  document.getElementById('lanc-valor').value = '';
+  document.getElementById('lanc-item').focus();
+  showToast(foiEdicao ? 'Lançamento atualizado.' : 'Lançamento adicionado.');
+  await loadLancamentos();
   return false;
 }
 
-async function salvarEdicaoCompra(id){
-  const pessoa_id = document.getElementById('edit-compra-pessoa-' + id).value;
-  const item_id = document.getElementById('edit-compra-item-' + id).value;
-  const quantidade = parseFloat(document.getElementById('edit-compra-qtd-' + id).value);
-  const valor_unitario = parseFloat(document.getElementById('edit-compra-valor-' + id).value);
-  const data = document.getElementById('edit-compra-data-' + id).value;
-
-  if (isNaN(quantidade) || quantidade <= 0){ showToast('Informe uma quantidade maior que zero.'); return; }
-  if (isNaN(valor_unitario) || valor_unitario < 0){ showToast('Informe o valor unitário.'); return; }
-  if (!data){ showToast('Informe a data.'); return; }
-
-  const { error } = await supabaseClient.from('contas_compras')
-    .update({ pessoa_id, item_id, quantidade, valor_unitario, data }).eq('id', id).eq('user_id', currentUser.id);
-  if (error){ showToast('Erro ao salvar: ' + error.message); return; }
-  editingCompraId = null;
-  showToast('Compra atualizada.');
-  await loadCompras();
+function atualizarBotaoLanc(){
+  document.getElementById('lanc-btn').textContent = editingLancId ? 'Salvar alteração' : 'Adicionar';
+  document.getElementById('lanc-cancelar').style.display = editingLancId ? 'inline-flex' : 'none';
 }
 
-async function excluirCompra(id){
-  const c = compras.find(x => x.id === id);
-  if (!c || !confirm(`Remover a compra "${nomeItem(c.item_id)}" de ${nomePessoa(c.pessoa_id)}?`)) return;
-  const { error } = await supabaseClient.from('contas_compras').delete().eq('id', id).eq('user_id', currentUser.id);
+function iniciarEdicaoLanc(id){
+  const l = lancamentos.find(x => x.id === id);
+  if (!l) return;
+  editingLancId = id;
+  document.getElementById('lanc-item').value = l.item;
+  document.getElementById('lanc-p1').value = l.pessoa_id;
+  document.getElementById('lanc-tipo').value = l.tipo;
+  atualizarOpcoesP2();
+  document.getElementById('lanc-p2').value = l.tipo === 'dividir' && !l.pessoa2_id ? 'todos' : l.pessoa2_id;
+  document.getElementById('lanc-valor').value = fmtMoeda(l.valor);
+  atualizarBotaoLanc();
+  renderLancamentos();
+  document.getElementById('lanc-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('lanc-item').focus();
+}
+
+function cancelarEdicaoLanc(){
+  editingLancId = null;
+  document.getElementById('lanc-item').value = '';
+  document.getElementById('lanc-valor').value = '';
+  document.getElementById('lanc-error').style.display = 'none';
+  atualizarBotaoLanc();
+  renderLancamentos();
+}
+
+async function excluirLancamento(id){
+  const l = lancamentos.find(x => x.id === id);
+  if (!l || !confirm(`Remover o lançamento "${l.item}"?`)) return;
+  const { error } = await supabaseClient.from('contas_lancamentos').delete().eq('id', id).eq('user_id', currentUser.id);
   if (error){ showToast('Erro ao remover: ' + error.message); return; }
-  showToast('Compra removida.');
-  await loadCompras();
+  if (editingLancId === id){ editingLancId = null; atualizarBotaoLanc(); }
+  showToast('Lançamento removido.');
+  await loadLancamentos();
+}
+
+async function limparLancamentos(){
+  if (!lancamentos.length) return;
+  if (!confirm(`Apagar TODOS os ${lancamentos.length} lançamentos? As pessoas cadastradas continuam. Essa ação não pode ser desfeita.`)) return;
+  const { error } = await supabaseClient.from('contas_lancamentos').delete().eq('user_id', currentUser.id);
+  if (error){ showToast('Erro ao apagar: ' + error.message); return; }
+  editingLancId = null;
+  atualizarBotaoLanc();
+  showToast('Lançamentos apagados.');
+  await loadLancamentos();
 }
 
 /* =========================================================
-   CÁLCULO — total por pessoa, cota igual e quem deve pra quem
-   Tudo em centavos inteiros, pra nunca sobrar/faltar 1 centavo.
+   RESULTADO — quanto cada um deve para cada um
+   Tudo em centavos inteiros. "Dividir" inclui quem pagou na divisão.
+   Entre duas pessoas os débitos se compensam (A deve 30 a B e B deve 10 a A → A deve 20 a B).
    ========================================================= */
-function calcularContasPuro(listaPessoas, listaCompras, nomeDoItem, de, ate){
-  const part = listaPessoas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  const ids = new Set(part.map(p => p.id));
-  const validas = listaCompras.filter(c =>
-    ids.has(c.pessoa_id) && (!de || String(c.data).slice(0, 10) >= de) && (!ate || String(c.data).slice(0, 10) <= ate));
+function calcularResultado(listaPessoas, lancs){
+  const ord = listaPessoas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const idx = new Map(ord.map((p, i) => [p.id, i]));
+  const n = ord.length;
+  const dev = Array.from({ length: n }, () => Array(n).fill(0)); // dev[a][b] = a deve a b
 
-  const porPessoa = part.map(p => {
-    const linhas = validas.filter(c => c.pessoa_id === p.id).map(c => ({
-      item: nomeDoItem(c.item_id), qtd: Number(c.quantidade), unit: Number(c.valor_unitario),
-      total: centavos(c.quantidade, c.valor_unitario), data: c.data,
-    }));
-    return { id: p.id, nome: p.nome, linhas, pago: linhas.reduce((s, l) => s + l.total, 0), cota: 0, saldo: 0 };
+  lancs.forEach(l => {
+    const a = idx.get(l.pessoa_id);
+    if (a === undefined) return;
+    const cents = Math.round(Number(l.valor) * 100);
+    if (l.tipo === 'deve'){
+      const b = idx.get(l.pessoa2_id);
+      if (b === undefined || b === a) return;
+      dev[a][b] += cents;
+    } else {
+      let grupo;
+      if (!l.pessoa2_id){
+        grupo = ord.map((_, i) => i);
+      } else {
+        const b = idx.get(l.pessoa2_id);
+        if (b === undefined || b === a) return;
+        grupo = [a, b].sort((x, y) => x - y);
+      }
+      const m = grupo.length;
+      const base = Math.floor(cents / m);
+      const resto = cents - base * m; // centavos que sobram vão 1 a 1 para os primeiros da lista
+      grupo.forEach((g, k) => {
+        const parte = base + (k < resto ? 1 : 0);
+        if (g !== a) dev[g][a] += parte;
+      });
+    }
   });
 
-  const n = porPessoa.length;
-  const total = porPessoa.reduce((s, p) => s + p.pago, 0);
-  if (n){
-    const base = Math.floor(total / n);
-    const resto = total - base * n; // centavos que sobram: 1 a mais pras primeiras pessoas
-    porPessoa.forEach((p, i) => {
-      p.cota = base + (i < resto ? 1 : 0);
-      p.saldo = p.pago - p.cota; // >0 tem a receber, <0 deve
-    });
+  const net = Array.from({ length: n }, () => Array(n).fill(0));
+  for (let a = 0; a < n; a++){
+    for (let b = a + 1; b < n; b++){
+      const d = dev[a][b] - dev[b][a];
+      if (d > 0) net[a][b] = d; else if (d < 0) net[b][a] = -d;
+    }
   }
-
-  const devedores = porPessoa.filter(p => p.saldo < 0).map(p => ({ nome: p.nome, v: -p.saldo })).sort((a, b) => b.v - a.v);
-  const credores = porPessoa.filter(p => p.saldo > 0).map(p => ({ nome: p.nome, v: p.saldo })).sort((a, b) => b.v - a.v);
-  const transferencias = [];
-  let i = 0, j = 0;
-  while (i < devedores.length && j < credores.length){
-    const v = Math.min(devedores[i].v, credores[j].v);
-    if (v > 0) transferencias.push({ de: devedores[i].nome, para: credores[j].nome, valor: v });
-    devedores[i].v -= v;
-    credores[j].v -= v;
-    if (devedores[i].v === 0) i++;
-    if (credores[j].v === 0) j++;
-  }
-  return { porPessoa, total, n, mediaBase: n ? total / n : 0, transferencias, qtdCompras: validas.length };
+  return { pessoas: ord, net };
 }
 
-function renderCalculo(){
-  const chips = document.getElementById('calc-participantes');
-  if (chips){
-    chips.innerHTML = pessoas.length ? pessoas.map(p => `
-      <label class="chip ${calcDesmarcadas.has(p.id) ? '' : 'on'}">
-        <input type="checkbox" ${calcDesmarcadas.has(p.id) ? '' : 'checked'} onchange="alternarParticipante('${p.id}', this.checked)">
-        ${escapeHtml(p.nome)}
-      </label>`).join('') : '<span class="hint" style="margin:0;">Nenhuma pessoa cadastrada.</span>';
-  }
-
+function renderResultado(){
   const box = document.getElementById('resultado-calculo');
-  if (!pessoas.length || !compras.length){
+  if (!box) return;
+  if (pessoas.length < 2){
     ultimoCalculo = null;
-    box.innerHTML = `<div class="card"><div class="empty-state">${!pessoas.length
-      ? 'Cadastre as pessoas e lance as compras para calcular.'
-      : 'Nenhuma compra lançada ainda. Lance as compras em Cadastro › Compras.'}</div></div>`;
+    box.innerHTML = '';
     return;
   }
+  const r = calcularResultado(pessoas, lancamentos);
+  ultimoCalculo = r;
+  const n = r.pessoas.length;
 
-  const participantes = pessoas.filter(p => !calcDesmarcadas.has(p.id));
-  if (participantes.length < 2){
-    ultimoCalculo = null;
-    box.innerHTML = '<div class="card"><div class="empty-state">Marque pelo menos 2 pessoas para dividir a conta.</div></div>';
-    return;
-  }
+  const cards = r.pessoas.map((p, i) => {
+    let totalDeve = 0, totalReceber = 0;
+    const linhas = r.pessoas.map((q, j) => {
+      if (j === i) return '';
+      totalDeve += r.net[i][j];
+      totalReceber += r.net[j][i];
+      const v = r.net[i][j];
+      return `<div class="res-row ${v ? '' : 'zero'}"><span>deve para <b>${escapeHtml(q.nome)}</b></span><span class="res-val">${brlCent(v)}</span></div>`;
+    }).join('');
+    return `
+      <div class="res-card">
+        <div class="res-head"><span class="avatar">${escapeHtml(iniciais(p.nome))}</span><b>${escapeHtml(p.nome)}</b></div>
+        ${linhas}
+        <div class="res-total"><span>Total a pagar</span><span class="res-val">${brlCent(totalDeve)}</span></div>
+        <div class="res-total"><span>Total a receber</span><span class="res-val">${brlCent(totalReceber)}</span></div>
+      </div>`;
+  }).join('');
 
-  const de = document.getElementById('calc-de').value;
-  const ate = document.getElementById('calc-ate').value;
-  const r = calcularContasPuro(participantes, compras, nomeItem, de, ate);
-  ultimoCalculo = { r, de, ate };
-
-  if (!r.qtdCompras){
-    box.innerHTML = '<div class="card"><div class="empty-state">Nenhuma compra das pessoas marcadas nesse período.</div></div>';
-    return;
-  }
-
-  const resumo = `
-    <div class="result-summary">
-      <div class="metric"><div class="val">${brlCent(r.total)}</div><div class="lbl">Total gasto</div></div>
-      <div class="metric"><div class="val">${r.n}</div><div class="lbl">Pessoas</div></div>
-      <div class="metric"><div class="val">${brlCent(Math.round(r.mediaBase))}</div><div class="lbl">Cota por pessoa</div></div>
-    </div>`;
-
-  const cartaoTransf = `
+  box.innerHTML = `
     <div class="card">
-      <div class="section-title">Quem deve pra quem</div>
-      ${r.transferencias.length ? r.transferencias.map(t => `
-        <div class="transf">
-          <span class="avatar">${escapeHtml(iniciais(t.de))}</span><b>${escapeHtml(t.de)}</b>
-          <span class="seta">paga →</span>
-          <span class="avatar">${escapeHtml(iniciais(t.para))}</span><b>${escapeHtml(t.para)}</b>
-          <span class="quanto">${brlCent(t.valor)}</span>
-        </div>`).join('') : '<div class="empty-state">Todos estão quites. 🎉</div>'}
-      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:12px;" onclick="copiarResultadoCalculo()">Copiar resultado (texto)</button>
+      <div class="section-title">Quanto cada um deve para cada um</div>
+      <div class="res-grid">${cards}</div>
+      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:14px;" onclick="copiarResultadoCalculo()">Copiar resultado (texto)</button>
     </div>`;
-
-  const cartaoPessoas = `
-    <div class="card">
-      <div class="section-title">O que cada um comprou</div>
-      ${r.porPessoa.map(p => {
-        const cls = p.saldo > 0 ? 'pos' : p.saldo < 0 ? 'neg' : 'zero';
-        const rot = p.saldo > 0 ? 'a receber' : p.saldo < 0 ? 'deve pagar' : 'quite';
-        return `
-        <div class="pessoa-calc">
-          <div class="linha">
-            <div class="nm"><span class="avatar">${escapeHtml(iniciais(p.nome))}</span>${escapeHtml(p.nome)}</div>
-            <div class="saldo ${cls}">${brlCent(Math.abs(p.saldo))}<small>${rot}</small></div>
-          </div>
-          <div class="meta">Comprou ${brlCent(p.pago)} · Cota ${brlCent(p.cota)}</div>
-          ${p.linhas.length ? `<details><summary>Ver ${p.linhas.length} compra(s)</summary>
-            ${p.linhas.map(l => `<div class="det-linha"><span>${escapeHtml(l.item)} × ${fmtQtd(l.qtd)} (${brl(l.unit)}) · ${fmtData(l.data)}</span><span>${brlCent(l.total)}</span></div>`).join('')}
-          </details>` : ''}
-        </div>`;
-      }).join('')}
-    </div>`;
-
-  box.innerHTML = resumo + cartaoTransf + cartaoPessoas;
-}
-
-function alternarParticipante(id, marcado){
-  if (marcado) calcDesmarcadas.delete(id); else calcDesmarcadas.add(id);
-  renderCalculo();
 }
 
 function textoResultadoCalculo(){
   if (!ultimoCalculo) return '';
-  const { r, de, ate } = ultimoCalculo;
-  const l = [];
-  l.push('LaliContas — acerto de contas');
-  if (de || ate) l.push(`Período: ${de ? fmtData(de) : 'início'} a ${ate ? fmtData(ate) : 'hoje'}`);
-  l.push(`Total gasto: ${brlCent(r.total)} · ${r.n} pessoas · cota ${brlCent(Math.round(r.mediaBase))}`);
-  l.push('');
-  l.push('Quanto cada um comprou:');
-  r.porPessoa.forEach(p => l.push(`- ${p.nome}: ${brlCent(p.pago)}`));
-  l.push('');
-  l.push('Quem deve pra quem:');
-  if (r.transferencias.length) r.transferencias.forEach(t => l.push(`- ${t.de} paga ${brlCent(t.valor)} para ${t.para}`));
-  else l.push('- Todos estão quites');
+  const r = ultimoCalculo;
+  const l = ['LaliContas — quem deve pra quem'];
+  const quites = [];
+  r.pessoas.forEach((p, i) => {
+    const devs = r.pessoas.map((q, j) => ({ q, v: r.net[i][j] })).filter(x => x.v > 0);
+    if (!devs.length){ quites.push(p.nome); return; }
+    devs.forEach(x => l.push(`- ${p.nome} deve para ${x.q.nome}: ${brlCent(x.v)}`));
+  });
+  if (l.length === 1) l.push('- Ninguém deve nada a ninguém.');
+  else if (quites.length) l.push('', 'Não devem nada: ' + quites.join(', '));
   return l.join('\n');
 }
 function copiarResultadoCalculo(){
