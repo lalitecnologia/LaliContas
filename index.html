@@ -87,6 +87,7 @@
   :root{--largura-padrao-telas:1100px;}
   main:has(#screen-pessoas.active),
   main:has(#screen-calculo.active),
+  main:has(#screen-relatorio.active),
   main:has(#screen-perfil.active),
   main:has(#screen-configuracao.active){max-width:var(--largura-padrao-telas);}
   .screen{display:none; animation:fade .25s ease;}
@@ -303,6 +304,39 @@
   .res-row:not(.zero) .res-val{color:var(--danger);}
   .res-total{display:flex; justify-content:space-between; gap:10px; padding-top:8px; font-size:12px; color:var(--muted);}
   .res-total + .res-total{padding-top:4px;}
+  /* ---------- Relatório (folha sempre clara, igual ao papel) ---------- */
+  .folha{background:#fff; color:#111; border:1px solid #cfcfcf; border-radius:6px; padding:28px 30px; font-family:'Inter', Arial, sans-serif;}
+  .folha h1{font-family:'Space Grotesk', Arial, sans-serif; font-size:21px; margin-bottom:4px; color:#111;}
+  .folha .folha-meta{font-size:12px; color:#555; margin-bottom:18px; padding-bottom:12px; border-bottom:2px solid #111; line-height:1.6;}
+  .folha h2{font-family:'Space Grotesk', Arial, sans-serif; font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:#111; margin:22px 0 8px;}
+  .folha .par{display:flex; align-items:baseline; gap:8px; padding:6px 0; border-bottom:1px dotted #999; font-size:14px;}
+  .folha .par .quanto{margin-left:auto; font-family:'JetBrains Mono', monospace; font-weight:700; white-space:nowrap;}
+  .folha .folha-vazio{font-size:13px; color:#555; padding:8px 0;}
+  .folha .rolagem{overflow-x:auto;}
+  .folha table{width:100%; border-collapse:collapse; font-size:13px;}
+  .folha th, .folha td{border:1px solid #999; padding:6px 8px; text-align:right; color:#111;}
+  .folha thead th{background:#ececec; text-align:center; font-size:12px;}
+  .folha tbody th, .folha tfoot th{background:#f4f4f4; text-align:left;}
+  .folha td{font-family:'JetBrains Mono', monospace; font-variant-numeric:tabular-nums;}
+  .folha td.zero{color:#888;}
+  .folha td.val{font-weight:700;}
+  .folha td.diag{text-align:center; color:#aaa; background:#fafafa;}
+  .folha td.tot, .folha tfoot td{background:#f4f4f4; font-weight:700;}
+  .folha table.lanc td, .folha table.lanc th{font-family:'Inter', Arial, sans-serif;}
+  .folha table.lanc td.num{font-family:'JetBrains Mono', monospace; text-align:right;}
+  .folha table.lanc td.txt{text-align:left;}
+  .folha .rodape{margin-top:22px; font-size:11px; color:#777; border-top:1px solid #ccc; padding-top:8px;}
+  @media print{
+    @page{margin:14mm;}
+    html, body{background:#fff !important; height:auto;}
+    .app-header, .toast, .no-print{display:none !important;}
+    main{padding:0 !important; max-width:none !important;}
+    .card{background:#fff; border:none; padding:0; margin:0;}
+    .folha{border:none; border-radius:0; padding:0;}
+    .folha table, .folha tr, .folha .par{page-break-inside:avoid;}
+    .folha .rolagem{overflow:visible;}
+    .folha thead th, .folha tbody th, .folha tfoot th, .folha td.tot, .folha tfoot td, .folha td.diag{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  }
 </style>
 </head>
 <body>
@@ -380,6 +414,7 @@
     <nav class="top-tabs">
       <button class="tab-btn" data-screen="pessoas" onclick="switchScreen('pessoas')"><span class="ic">👥</span>Pessoas</button>
       <button class="tab-btn active" data-screen="calculo" onclick="switchScreen('calculo')"><span class="ic">▦</span>Cálculo</button>
+      <button class="tab-btn" data-screen="relatorio" onclick="switchScreen('relatorio')"><span class="ic">🖨</span>Relatório</button>
       <button class="tab-btn" data-screen="perfil" onclick="switchScreen('perfil')"><span class="ic">◎</span>Perfil<span class="tab-badge" id="badge-usuarios" style="display:none; margin-left:4px;"></span></button>
       <button class="tab-btn" data-screen="configuracao" onclick="switchScreen('configuracao')"><span class="ic">⚙</span>Configuração</button>
       <button class="tab-btn" data-screen="help" id="tab-help" onclick="abrirGrupo('help')"><span class="ic">?</span>Help<span class="tab-badge" id="badge-help" style="display:none; margin-left:4px;"></span></button>
@@ -392,10 +427,17 @@
       <div class="card">
         <div class="section-title">Cadastrar pessoa</div>
         <form onsubmit="return handleAddPessoa(event)">
-          <div class="field"><label>Nome da pessoa</label><input type="text" id="pessoa-nome" required maxlength="60" placeholder="Ex: João"></div>
+          <div class="grid2">
+            <div class="field"><label>Nome da pessoa</label><input type="text" id="pessoa-nome" required maxlength="60" placeholder="Ex: João ou Família Silva"></div>
+            <div class="field"><label>Quantidade de pessoas (peso na divisão)</label><input type="number" id="pessoa-peso" min="1" max="99" step="1" value="1" required inputmode="numeric"></div>
+          </div>
           <button type="submit" class="btn btn-primary">Cadastrar pessoa</button>
         </form>
-        <p class="hint" style="text-align:left;">Suas pessoas são só suas: outros usuários não as veem.</p>
+        <p class="hint" style="text-align:left;">
+          Use 1 para quem está sozinho, 2 para um casal, 3 para uma família de 3, e assim por diante.
+          O peso só é usado nos lançamentos de "dividir com" em que você marcar a opção de dividir pelo peso; nos demais a divisão é igual.
+          Suas pessoas são só suas: outros usuários não as veem.
+        </p>
       </div>
       <div class="card">
         <div class="section-title">Minhas pessoas <span class="counter-badge" id="contador-pessoas">0</span></div>
@@ -423,18 +465,35 @@
             <div class="field f-valor"><label>Valor (R$)</label><input type="text" id="lanc-valor" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
             <div class="f-btn"><button type="submit" class="btn btn-primary" id="lanc-btn">Adicionar</button></div>
           </div>
+          <label class="check-line" id="lanc-peso-wrap" style="display:none; margin-top:12px;">
+            <input type="checkbox" id="lanc-usar-peso"> Dividir pelo peso do cadastro (quantidade de pessoas de cada um). Desmarcado: divide igual.
+          </label>
           <div class="error-msg" id="lanc-error"></div>
           <button type="button" class="btn btn-ghost btn-sm" id="lanc-cancelar" style="display:none; margin-top:10px;" onclick="cancelarEdicaoLanc()">Cancelar edição</button>
         </form>
         <p class="hint" style="text-align:left;">
           <b>deve para:</b> a pessoa da esquerda deve o valor à pessoa da direita.
-          <b>dividir com:</b> a pessoa da esquerda pagou o valor e ele é dividido igualmente com todos (ou com uma pessoa), incluindo ela mesma.
+          <b>dividir com:</b> a pessoa da esquerda pagou o valor e ele é dividido igualmente com todos (ou com uma pessoa), incluindo ela mesma. Marcando a opção de peso, cada um paga conforme a quantidade de pessoas cadastrada (ex.: uma família de 3 paga o triplo de quem está sozinho).
         </p>
         <div id="lanc-resumo" class="hint" style="text-align:left; margin:14px 0 4px;"></div>
         <div id="lanc-lista"></div>
         <button type="button" class="btn btn-danger btn-sm" id="lanc-limpar" style="margin-top:12px; display:none;" onclick="limparLancamentos()">Apagar todos os lançamentos</button>
       </div>
       <div id="resultado-calculo"></div>
+    </section>
+
+    <!-- RELATÓRIO (folha para impressão) -->
+    <section id="screen-relatorio" class="screen">
+      <div class="card no-print">
+        <div class="section-title">Relatório para impressão</div>
+        <p class="hint" style="text-align:left; margin:0 0 12px;">
+          Resumo de quanto cada pessoa deve para cada uma, com base nos lançamentos da aba Cálculo.
+          Para guardar em arquivo, clique em Imprimir e escolha "Salvar como PDF" no lugar da impressora.
+        </p>
+        <label class="check-line"><input type="checkbox" id="rel-incluir-lanc" onchange="renderRelatorio()"> Incluir a lista de lançamentos no final</label>
+        <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="window.print()">🖨 Imprimir / Salvar em PDF</button>
+      </div>
+      <div class="folha" id="relatorio-folha"></div>
     </section>
 
     <!-- PERFIL -->
@@ -570,7 +629,7 @@
 /* =========================================================
    VERSÃO DO APP — aumente esse número a cada atualização
    ========================================================= */
-const APP_VERSION = 'v3';
+const APP_VERSION = 'v5';
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'LaliContas ' + APP_VERSION);
 document.querySelectorAll('.version-tag-top').forEach(el => el.textContent = APP_VERSION);
 
@@ -633,6 +692,7 @@ function iniciais(nome){
   return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
 }
 function chaveNome(s){ return String(s || '').trim().toLowerCase(); }
+function lerPeso(v){ const n = parseInt(v, 10); return isNaN(n) || n < 1 ? 1 : Math.min(n, 99); }
 function nomePessoa(id){ return pessoas.find(p => p.id === id)?.nome || '—'; }
 
 /* ---------------- CPF ---------------- */
@@ -712,7 +772,7 @@ function switchScreen(name){
   window.scrollTo(0, 0);
 
   if (name === 'perfil' && currentProfile?.tipo === 'C') loadUsuarios();
-  if (name === 'pessoas' || name === 'calculo') carregarPessoasLanc();
+  if (name === 'pessoas' || name === 'calculo' || name === 'relatorio') carregarPessoasLanc();
   if (name === 'help-explicativo') renderHelpExplicativo();
   if (name === 'contato') loadContatos();
 }
@@ -1504,7 +1564,10 @@ function renderPessoas(){
     if (p.id === editingPessoaId){
       return `
         <div class="miner-row" style="flex-direction:column; align-items:stretch; gap:8px;">
-          <div class="field" style="margin-bottom:0;"><label>Nome</label><input type="text" id="edit-pessoa-nome-${p.id}" value="${escapeHtml(p.nome)}" maxlength="60"></div>
+          <div class="grid2">
+            <div class="field" style="margin-bottom:0;"><label>Nome</label><input type="text" id="edit-pessoa-nome-${p.id}" value="${escapeHtml(p.nome)}" maxlength="60"></div>
+            <div class="field" style="margin-bottom:0;"><label>Quantidade de pessoas (peso)</label><input type="number" id="edit-pessoa-peso-${p.id}" value="${lerPeso(p.peso)}" min="1" max="99" step="1" inputmode="numeric"></div>
+          </div>
           <div style="display:flex; gap:8px;">
             <button class="btn btn-primary btn-sm" style="flex:1;" onclick="salvarEdicaoPessoa('${p.id}')">Salvar</button>
             <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="editingPessoaId=null; renderPessoas();">Cancelar</button>
@@ -1518,7 +1581,7 @@ function renderPessoas(){
           <div class="avatar">${escapeHtml(iniciais(p.nome))}</div>
           <div class="miner-info-text">
             <div class="name">${escapeHtml(p.nome)}</div>
-            <div class="stats">${qtdLanc} lançamento(s)</div>
+            <div class="stats">peso ${lerPeso(p.peso)} · ${qtdLanc} lançamento(s)</div>
           </div>
         </div>
         <div class="miner-actions">
@@ -1538,12 +1601,13 @@ async function handleAddPessoa(e){
     showToast('Você já cadastrou uma pessoa com esse nome.');
     return false;
   }
-  const { error } = await supabaseClient.from('contas_pessoas').insert({ user_id: currentUser.id, nome });
+  const { error } = await supabaseClient.from('contas_pessoas').insert({ user_id: currentUser.id, nome, peso: lerPeso(document.getElementById('pessoa-peso').value) });
   if (error){
     showToast(error.code === '23505' ? 'Você já cadastrou uma pessoa com esse nome.' : 'Erro ao cadastrar: ' + error.message);
     return false;
   }
   campo.value = '';
+  document.getElementById('pessoa-peso').value = '1';
   showToast('Pessoa cadastrada.');
   await loadPessoas();
   return false;
@@ -1556,7 +1620,7 @@ async function salvarEdicaoPessoa(id){
     showToast('Você já tem outra pessoa com esse nome.');
     return;
   }
-  const { error } = await supabaseClient.from('contas_pessoas').update({ nome }).eq('id', id).eq('user_id', currentUser.id);
+  const { error } = await supabaseClient.from('contas_pessoas').update({ nome, peso: lerPeso(document.getElementById('edit-pessoa-peso-' + id).value) }).eq('id', id).eq('user_id', currentUser.id);
   if (error){
     showToast(error.code === '23505' ? 'Você já tem outra pessoa com esse nome.' : 'Erro ao salvar: ' + error.message);
     return;
@@ -1608,6 +1672,7 @@ async function loadLancamentos(){
   }
   renderLancamentos();
   renderResultado();
+  renderRelatorio();
   renderPessoas();
 }
 
@@ -1642,8 +1707,12 @@ function atualizarOpcoesP2(){
   s2.innerHTML = html || '<option value="">—</option>';
   if (atual && [...s2.options].some(o => o.value === atual)) s2.value = atual;
   document.getElementById('lanc-p2-label').textContent = tipo === 'dividir' ? 'Com quem' : 'Para quem';
+  document.getElementById('lanc-peso-wrap').style.display = tipo === 'dividir' ? 'flex' : 'none';
 }
 
+function textoAcao(l){
+  return l.tipo === 'dividir' ? (l.usar_peso ? 'dividir com (por peso)' : 'dividir com') : 'deve para';
+}
 function textoP2(l){
   return (l.tipo === 'dividir' && !l.pessoa2_id) ? 'todos' : nomePessoa(l.pessoa2_id);
 }
@@ -1663,7 +1732,7 @@ function renderLancamentos(){
   resumo.textContent = `${lancamentos.length} lançamento(s) · total lançado ${brlCent(soma)}`;
   limpar.style.display = 'inline-flex';
   box.innerHTML = lancamentos.map((l, i) => {
-    const acao = l.tipo === 'dividir' ? 'dividir com' : 'deve para';
+    const acao = textoAcao(l);
     return `
       <div class="miner-row ${l.id === editingLancId ? 'editando' : ''}">
         <div class="miner-info">
@@ -1701,7 +1770,8 @@ async function handleSalvarLancamento(e){
   if (p2 === p1) return erro('Não é possível escolher a mesma pessoa.');
   if (isNaN(valor) || Math.round(valor * 100) <= 0) return erro('Digite um valor maior que zero (ex: 30,00).');
 
-  const payload = { item, pessoa_id: p1, tipo, pessoa2_id: p2 === 'todos' ? null : p2, valor: Math.round(valor * 100) / 100 };
+  const payload = { item, pessoa_id: p1, tipo, pessoa2_id: p2 === 'todos' ? null : p2, valor: Math.round(valor * 100) / 100,
+    usar_peso: tipo === 'dividir' && document.getElementById('lanc-usar-peso').checked };
   let error;
   if (editingLancId){
     ({ error } = await supabaseClient.from('contas_lancamentos').update(payload).eq('id', editingLancId).eq('user_id', currentUser.id));
@@ -1736,6 +1806,7 @@ function iniciarEdicaoLanc(id){
   document.getElementById('lanc-tipo').value = l.tipo;
   atualizarOpcoesP2();
   document.getElementById('lanc-p2').value = l.tipo === 'dividir' && !l.pessoa2_id ? 'todos' : l.pessoa2_id;
+  document.getElementById('lanc-usar-peso').checked = !!l.usar_peso;
   document.getElementById('lanc-valor').value = fmtMoeda(l.valor);
   atualizarBotaoLanc();
   renderLancamentos();
@@ -1801,13 +1872,14 @@ function calcularResultado(listaPessoas, lancs){
         if (b === undefined || b === a) return;
         grupo = [a, b].sort((x, y) => x - y);
       }
-      const m = grupo.length;
-      const base = Math.floor(cents / m);
-      const resto = cents - base * m; // centavos que sobram vão 1 a 1 para os primeiros da lista
-      grupo.forEach((g, k) => {
-        const parte = base + (k < resto ? 1 : 0);
-        if (g !== a) dev[g][a] += parte;
-      });
+      // pesos: iguais (1 para todos) ou o peso cadastrado de cada pessoa
+      const pesos = grupo.map(g => l.usar_peso ? Math.max(1, Number(ord[g].peso) || 1) : 1);
+      const W = pesos.reduce((x, y) => x + y, 0);
+      const partes = pesos.map((w, k) => ({ k, base: Math.floor(cents * w / W), frac: (cents * w) % W }));
+      let resto = cents - partes.reduce((x, p) => x + p.base, 0);
+      // centavos que sobram vão para quem tem a maior fração (empate: ordem alfabética)
+      partes.slice().sort((x, y) => (y.frac - x.frac) || (x.k - y.k)).forEach(p => { if (resto > 0){ p.base += 1; resto--; } });
+      grupo.forEach((g, k) => { if (g !== a) dev[g][a] += partes[k].base; });
     }
   });
 
@@ -1879,6 +1951,82 @@ function copiarResultadoCalculo(){
   navigator.clipboard.writeText(txt)
     .then(() => showToast('Resultado copiado.'))
     .catch(() => showToast('Não foi possível copiar automaticamente.'));
+}
+
+/* =========================================================
+   RELATÓRIO — folha para impressão (quanto cada um deve para cada um)
+   ========================================================= */
+function renderRelatorio(){
+  const box = document.getElementById('relatorio-folha');
+  if (!box) return;
+  if (pessoas.length < 2){
+    box.innerHTML = '<div class="folha-vazio">Cadastre pelo menos 2 pessoas (aba Pessoas) e faça os lançamentos (aba Cálculo) para gerar o relatório.</div>';
+    return;
+  }
+  const r = calcularResultado(pessoas, lancamentos);
+  const n = r.pessoas.length;
+  const nomes = r.pessoas.map(p => escapeHtml(p.nome));
+  const emitido = new Date().toLocaleString('pt-BR');
+  const por = (currentProfile?.nome || currentUser?.email || '').trim();
+  const somaLanc = lancamentos.reduce((s, l) => s + Math.round(Number(l.valor) * 100), 0);
+
+  // 1) Resumo: só quem realmente deve
+  const pares = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++){
+    if (i !== j && r.net[i][j] > 0) pares.push({ de: nomes[i], para: nomes[j], v: r.net[i][j] });
+  }
+  const listaPares = pares.length
+    ? pares.map(p => `<div class="par"><span><b>${p.de}</b> deve para <b>${p.para}</b></span><span class="quanto">${brlCent(p.v)}</span></div>`).join('')
+    : '<div class="folha-vazio">Ninguém deve nada a ninguém.</div>';
+
+  // 2) Quadro completo (todos os nomes, 0,00 quando não deve)
+  const totalPagar = r.pessoas.map((_, i) => r.net[i].reduce((a, b) => a + b, 0));
+  const totalReceber = r.pessoas.map((_, j) => r.net.reduce((a, linha) => a + linha[j], 0));
+  const linhasMatriz = r.pessoas.map((_, i) => `
+    <tr><th>${nomes[i]}</th>${r.pessoas.map((__, j) => i === j
+      ? '<td class="diag">—</td>'
+      : `<td class="${r.net[i][j] ? 'val' : 'zero'}">${fmtMoeda(r.net[i][j] / 100)}</td>`).join('')}
+    <td class="tot">${fmtMoeda(totalPagar[i] / 100)}</td></tr>`).join('');
+  const matriz = `
+    <div class="rolagem"><table>
+      <thead><tr><th>Quem deve ↓ &nbsp; para quem →</th>${nomes.map(nm => `<th>${nm}</th>`).join('')}<th>Total a pagar</th></tr></thead>
+      <tbody>${linhasMatriz}</tbody>
+      <tfoot><tr><th>Total a receber</th>${totalReceber.map(v => `<td>${fmtMoeda(v / 100)}</td>`).join('')}<td></td></tr></tfoot>
+    </table></div>
+    <div class="folha-vazio">Valores em R$. Leia cada linha: a pessoa da linha deve o valor à pessoa da coluna.</div>`;
+  const qtdPeso = lancamentos.filter(l => l.usar_peso).length;
+  const notaPeso = qtdPeso
+    ? `<div class="folha-vazio">Divisão por peso usada em ${qtdPeso} lançamento(s). Pesos cadastrados: ${r.pessoas.map(p => escapeHtml(p.nome) + ' ' + lerPeso(p.peso)).join(' · ')}.</div>`
+    : '';
+
+  // 3) Lançamentos (opcional)
+  let blocoLanc = '';
+  if (document.getElementById('rel-incluir-lanc')?.checked){
+    blocoLanc = lancamentos.length ? `
+      <h2>Lançamentos</h2>
+      <div class="rolagem"><table class="lanc">
+        <thead><tr><th>#</th><th>Item</th><th>Pessoa</th><th>Ação</th><th>Com quem</th><th>Valor (R$)</th></tr></thead>
+        <tbody>${lancamentos.map((l, i) => `
+          <tr><td class="num">${i + 1}</td><td class="txt">${escapeHtml(l.item)}</td><td class="txt">${escapeHtml(nomePessoa(l.pessoa_id))}</td>
+          <td class="txt">${textoAcao(l)}</td><td class="txt">${escapeHtml(textoP2(l))}</td>
+          <td class="num">${fmtMoeda(l.valor)}</td></tr>`).join('')}
+        </tbody>
+      </table></div>` : '<h2>Lançamentos</h2><div class="folha-vazio">Nenhum lançamento.</div>';
+  }
+
+  box.innerHTML = `
+    <h1>LaliContas — Relatório de acerto de contas</h1>
+    <div class="folha-meta">
+      Emitido em ${emitido}${por ? ' · por ' + escapeHtml(por) : ''}<br>
+      ${n} pessoa(s) · ${lancamentos.length} lançamento(s) · total lançado ${brlCent(somaLanc)}
+    </div>
+    <h2>Resumo — quem deve para quem</h2>
+    ${listaPares}
+    <h2>Quadro completo</h2>
+    ${matriz}
+    ${notaPeso}
+    ${blocoLanc}
+    <div class="rodape">Gerado pelo LaliContas ${APP_VERSION}. Em "dividir com", quem pagou também entra na divisão; débitos recíprocos entre duas pessoas são compensados.</div>`;
 }
 
 /* ---------------- Cabeçalho fixo ---------------- */
