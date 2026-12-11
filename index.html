@@ -477,7 +477,10 @@
         </p>
         <div id="lanc-resumo" class="hint" style="text-align:left; margin:14px 0 4px;"></div>
         <div id="lanc-lista"></div>
-        <button type="button" class="btn btn-danger btn-sm" id="lanc-limpar" style="margin-top:12px; display:none;" onclick="limparLancamentos()">Apagar todos os lançamentos</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="exportarLancamentosTxt()">⬇ Exportar lançamentos (.txt)</button>
+          <button type="button" class="btn btn-danger btn-sm" id="lanc-limpar" style="display:none;" onclick="limparLancamentos()">Apagar todos os lançamentos</button>
+        </div>
       </div>
       <div id="resultado-calculo"></div>
     </section>
@@ -491,6 +494,7 @@
           Para guardar em arquivo, clique em Imprimir e escolha "Salvar como PDF" no lugar da impressora.
         </p>
         <label class="check-line"><input type="checkbox" id="rel-incluir-lanc" onchange="renderRelatorio()"> Incluir a lista de lançamentos no final</label>
+        <label class="check-line"><input type="checkbox" id="rel-abater" checked onchange="alternarAbatimento(this.checked)"> Abater dívidas encadeadas (se A deve a B e B deve a C, A paga a C direto)</label>
         <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="window.print()">🖨 Imprimir / Salvar em PDF</button>
       </div>
       <div class="folha" id="relatorio-folha"></div>
@@ -629,7 +633,7 @@
 /* =========================================================
    VERSÃO DO APP — aumente esse número a cada atualização
    ========================================================= */
-const APP_VERSION = 'v5';
+const APP_VERSION = 'v6';
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'LaliContas ' + APP_VERSION);
 document.querySelectorAll('.version-tag-top').forEach(el => el.textContent = APP_VERSION);
 
@@ -653,6 +657,7 @@ let contatosPendentes = 0;
 let editingPessoaId = null;
 let editingLancId = null;
 let ultimoCalculo = null;
+let abaterAtivo = true;
 let trialTimer = null;
 
 /* ---------------- Utilidades ---------------- */
@@ -1849,7 +1854,7 @@ async function limparLancamentos(){
    Tudo em centavos inteiros. "Dividir" inclui quem pagou na divisão.
    Entre duas pessoas os débitos se compensam (A deve 30 a B e B deve 10 a A → A deve 20 a B).
    ========================================================= */
-function calcularResultado(listaPessoas, lancs){
+function calcularResultado(listaPessoas, lancs, abater){
   const ord = listaPessoas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const idx = new Map(ord.map((p, i) => [p.id, i]));
   const n = ord.length;
@@ -1890,7 +1895,31 @@ function calcularResultado(listaPessoas, lancs){
       if (d > 0) net[a][b] = d; else if (d < 0) net[b][a] = -d;
     }
   }
-  return { pessoas: ord, net };
+
+  // Abatimento de dívidas encadeadas: se x deve a b e b deve a c, x passa a pagar c direto
+  // (até o menor dos dois valores, então nada fica negativo). Os saldos de cada pessoa não mudam.
+  const abatimentos = [];
+  if (abater){
+    let mudou = true, guarda = 0;
+    while (mudou && guarda++ < 100000){
+      mudou = false;
+      for (let b = 0; b < n; b++){
+        for (let x = 0; x < n; x++){
+          if (x === b) continue;
+          for (let c = 0; c < n; c++){
+            if (c === b || c === x || net[x][b] <= 0 || net[b][c] <= 0) continue;
+            const m = Math.min(net[x][b], net[b][c]);
+            net[x][b] -= m; net[b][c] -= m; net[x][c] += m;
+            const d = net[x][c] - net[c][x]; // se c também devia a x, compensa
+            net[x][c] = Math.max(d, 0); net[c][x] = Math.max(-d, 0);
+            abatimentos.push({ de: x, via: b, para: c, valor: m });
+            mudou = true;
+          }
+        }
+      }
+    }
+  }
+  return { pessoas: ord, net, abatimentos };
 }
 
 function renderResultado(){
@@ -1901,7 +1930,7 @@ function renderResultado(){
     box.innerHTML = '';
     return;
   }
-  const r = calcularResultado(pessoas, lancamentos);
+  const r = calcularResultado(pessoas, lancamentos, abaterAtivo);
   ultimoCalculo = r;
   const n = r.pessoas.length;
 
@@ -1926,7 +1955,11 @@ function renderResultado(){
   box.innerHTML = `
     <div class="card">
       <div class="section-title">Quanto cada um deve para cada um</div>
+      <label class="check-line" style="margin-bottom:12px;"><input type="checkbox" ${abaterAtivo ? 'checked' : ''} onchange="alternarAbatimento(this.checked)"> Abater dívidas encadeadas (se A deve a B e B deve a C, A paga a C direto)</label>
       <div class="res-grid">${cards}</div>
+      ${abaterAtivo && r.abatimentos.length ? `<details style="margin-top:14px;"><summary style="font-size:12px; color:var(--teal); cursor:pointer;">Ver ${r.abatimentos.length} abatimento(s) aplicado(s)</summary>
+        ${r.abatimentos.map(a => `<div class="det-linha"><span>${escapeHtml(r.pessoas[a.de].nome)} paga direto a ${escapeHtml(r.pessoas[a.para].nome)} (abate o que devia a ${escapeHtml(r.pessoas[a.via].nome)}, que devia a ${escapeHtml(r.pessoas[a.para].nome)})</span><span>${brlCent(a.valor)}</span></div>`).join('')}
+      </details>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" style="margin-top:14px;" onclick="copiarResultadoCalculo()">Copiar resultado (texto)</button>
     </div>`;
 }
@@ -1934,7 +1967,7 @@ function renderResultado(){
 function textoResultadoCalculo(){
   if (!ultimoCalculo) return '';
   const r = ultimoCalculo;
-  const l = ['LaliContas — quem deve pra quem'];
+  const l = ['LaliContas — quem deve pra quem' + (abaterAtivo ? ' (com abatimento de dívidas encadeadas)' : '')];
   const quites = [];
   r.pessoas.forEach((p, i) => {
     const devs = r.pessoas.map((q, j) => ({ q, v: r.net[i][j] })).filter(x => x.v > 0);
@@ -1953,6 +1986,82 @@ function copiarResultadoCalculo(){
     .catch(() => showToast('Não foi possível copiar automaticamente.'));
 }
 
+function alternarAbatimento(v){
+  abaterAtivo = !!v;
+  const c = document.getElementById('rel-abater');
+  if (c) c.checked = abaterAtivo;
+  renderResultado();
+  renderRelatorio();
+}
+
+/* =========================================================
+   EXPORTAÇÃO — arquivo .txt com pessoas, lançamentos e resultados
+   ========================================================= */
+function dataHoraArquivo(){
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+}
+function linhasPendencias(r){
+  const out = [];
+  r.pessoas.forEach((p, i) => r.pessoas.forEach((q, j) => {
+    if (i !== j && r.net[i][j] > 0) out.push(`- ${p.nome} deve para ${q.nome}: ${fmtMoeda(r.net[i][j] / 100)}`);
+  }));
+  return out.length ? out : ['- (ninguém deve nada)'];
+}
+function gerarTextoExportacao(){
+  const L = [];
+  const quem = (currentProfile?.nome || currentUser?.email || '').trim();
+  L.push(`LaliContas ${APP_VERSION} — exportação de lançamentos`);
+  L.push(`Gerado em: ${new Date().toLocaleString('pt-BR')}` + (quem ? ` · Usuário: ${quem}` : ''));
+  L.push('');
+  L.push(`PESSOAS (${pessoas.length}) — nome | peso`);
+  pessoas.forEach((p, i) => L.push(`${i + 1}. ${p.nome} | peso ${lerPeso(p.peso)}`));
+  L.push('');
+  L.push(`LANÇAMENTOS (${lancamentos.length}) — na ordem em que foram digitados`);
+  L.push('formato: nº. item | pessoa | ação | com quem | valor R$ [| por peso]');
+  lancamentos.forEach((l, i) => L.push(
+    `${i + 1}. ${l.item} | ${nomePessoa(l.pessoa_id)} | ${l.tipo === 'dividir' ? 'dividir com' : 'deve para'} | ${textoP2(l)} | ${fmtMoeda(l.valor)}${l.usar_peso ? ' | por peso' : ''}`));
+  const soma = lancamentos.reduce((s, l) => s + Math.round(Number(l.valor) * 100), 0);
+  L.push(`Total lançado: R$ ${fmtMoeda(soma / 100)}`);
+
+  if (pessoas.length >= 2){
+    const sem = calcularResultado(pessoas, lancamentos, false);
+    const com = calcularResultado(pessoas, lancamentos, true);
+    L.push('', 'SALDO DE CADA PESSOA (a receber − a pagar; é igual com ou sem abatimento)');
+    sem.pessoas.forEach((p, i) => {
+      const pagar = sem.net[i].reduce((a, b) => a + b, 0);
+      const receber = sem.net.reduce((a, linha) => a + linha[i], 0);
+      L.push(`- ${p.nome}: ${fmtMoeda((receber - pagar) / 100)}`);
+    });
+    L.push('', 'RESULTADO SEM ABATIMENTO (só compensa dívidas entre duas pessoas)', ...linhasPendencias(sem));
+    L.push('', 'RESULTADO COM ABATIMENTO DE DÍVIDAS ENCADEADAS', ...linhasPendencias(com));
+    if (com.abatimentos.length){
+      L.push('', 'ABATIMENTOS APLICADOS (passo a passo)');
+      com.abatimentos.forEach(a => L.push(
+        `- ${com.pessoas[a.de].nome} paga direto a ${com.pessoas[a.para].nome}, no lugar de pagar a ${com.pessoas[a.via].nome}: ${fmtMoeda(a.valor / 100)}`));
+    }
+  }
+  L.push('', 'REGRAS DO CÁLCULO');
+  L.push('- "deve para": a pessoa da esquerda deve o valor à pessoa da direita.');
+  L.push('- "dividir com": a pessoa da esquerda pagou o valor e ele é dividido com todos (ou com uma pessoa), incluindo ela mesma; "por peso" divide conforme o peso das pessoas, senão divide igual.');
+  L.push('- Dívidas recíprocas entre duas pessoas se compensam; o abatimento encadeado ainda reduz os pagamentos (A deve a B e B deve a C: A paga a C direto).');
+  return L.join('\r\n');
+}
+function exportarLancamentosTxt(){
+  if (!lancamentos.length){ showToast('Não há lançamentos para exportar.'); return; }
+  const blob = new Blob(['\uFEFF' + gerarTextoExportacao()], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `lalicontas-lancamentos-${dataHoraArquivo()}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Arquivo .txt gerado.');
+}
+
 /* =========================================================
    RELATÓRIO — folha para impressão (quanto cada um deve para cada um)
    ========================================================= */
@@ -1963,7 +2072,7 @@ function renderRelatorio(){
     box.innerHTML = '<div class="folha-vazio">Cadastre pelo menos 2 pessoas (aba Pessoas) e faça os lançamentos (aba Cálculo) para gerar o relatório.</div>';
     return;
   }
-  const r = calcularResultado(pessoas, lancamentos);
+  const r = calcularResultado(pessoas, lancamentos, abaterAtivo);
   const n = r.pessoas.length;
   const nomes = r.pessoas.map(p => escapeHtml(p.nome));
   const emitido = new Date().toLocaleString('pt-BR');
@@ -2026,7 +2135,7 @@ function renderRelatorio(){
     ${matriz}
     ${notaPeso}
     ${blocoLanc}
-    <div class="rodape">Gerado pelo LaliContas ${APP_VERSION}. Em "dividir com", quem pagou também entra na divisão; débitos recíprocos entre duas pessoas são compensados.</div>`;
+    <div class="rodape">Gerado pelo LaliContas ${APP_VERSION}. Em "dividir com", quem pagou também entra na divisão. ${abaterAtivo ? 'Dívidas encadeadas foram abatidas (se A deve a B e B deve a C, A paga a C direto) e débitos recíprocos são compensados.' : 'Débitos recíprocos entre duas pessoas são compensados.'}</div>`;
 }
 
 /* ---------------- Cabeçalho fixo ---------------- */
