@@ -295,6 +295,11 @@
   @media (max-width:900px){ .lanc-linha{grid-template-columns:1fr 1fr;} .lanc-linha .f-item{grid-column:1 / -1;} .lanc-linha .f-btn{grid-column:1 / -1;} .lanc-linha .f-btn .btn{width:100%;} }
   @media (max-width:520px){ .lanc-linha{grid-template-columns:1fr;} }
   .miner-row.editando{background:rgba(232,185,62,0.08); border-radius:10px; padding-left:8px; padding-right:8px;}
+  .grupo-row.ativo{background:rgba(232,185,62,0.08); border-radius:10px; padding-left:8px; padding-right:8px;}
+  .tag{font-size:10px; padding:2px 8px; border-radius:100px; font-family:'JetBrains Mono'; border:1px solid var(--border); color:var(--muted); white-space:nowrap; margin-left:6px; vertical-align:middle;}
+  .tag.dono{color:var(--gold); border-color:var(--gold-dim);}
+  .tag.criador{color:var(--teal); border-color:var(--teal);}
+  .peso-input{width:64px; padding:7px 8px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-size:13px; outline:none;}
   .res-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px;}
   .res-card{border:1px solid var(--border); border-radius:12px; padding:14px; background:var(--surface-2);}
   .res-head{display:flex; align-items:center; gap:10px; font-size:15px; margin-bottom:8px;}
@@ -389,6 +394,7 @@
     </div>
     <div id="pending-trial"></div>
     <div id="pending-planos"></div>
+    <p class="hint" id="pending-diag" style="text-align:left;"></p>
     <button type="button" class="btn btn-ghost" onclick="handleLogout()" style="margin-top:6px;">Sair</button>
     <div class="version-tag" id="version-tag-pending"></div>
   </div>
@@ -412,7 +418,7 @@
     </div>
 
     <nav class="top-tabs">
-      <button class="tab-btn" data-screen="pessoas" onclick="switchScreen('pessoas')"><span class="ic">👥</span>Pessoas</button>
+      <button class="tab-btn" data-screen="pessoas" onclick="switchScreen('pessoas')"><span class="ic">👥</span>Grupos</button>
       <button class="tab-btn active" data-screen="calculo" onclick="switchScreen('calculo')"><span class="ic">▦</span>Cálculo</button>
       <button class="tab-btn" data-screen="relatorio" onclick="switchScreen('relatorio')"><span class="ic">🖨</span>Relatório</button>
       <button class="tab-btn" data-screen="perfil" onclick="switchScreen('perfil')"><span class="ic">◎</span>Perfil<span class="tab-badge" id="badge-usuarios" style="display:none; margin-left:4px;"></span></button>
@@ -422,25 +428,29 @@
   </div>
 
   <main>
-    <!-- PESSOAS (individual de cada usuário) -->
+    <!-- GRUPOS E PESSOAS (pessoas = usuários do sistema) -->
     <section id="screen-pessoas" class="screen">
+      <div id="grupos-aviso" class="hint" style="display:none; text-align:left; margin:0 0 12px; color:var(--danger);"></div>
       <div class="card">
-        <div class="section-title">Cadastrar pessoa</div>
-        <form onsubmit="return handleAddPessoa(event)">
-          <div class="grid2">
-            <div class="field"><label>Nome da pessoa</label><input type="text" id="pessoa-nome" required maxlength="60" placeholder="Ex: João ou Família Silva"></div>
-            <div class="field"><label>Quantidade de pessoas (peso na divisão)</label><input type="number" id="pessoa-peso" min="1" max="99" step="1" value="1" required inputmode="numeric"></div>
-          </div>
-          <button type="submit" class="btn btn-primary">Cadastrar pessoa</button>
+        <div class="section-title">Criar grupo</div>
+        <form onsubmit="return handleCriarGrupo(event)">
+          <div class="field"><label>Nome do grupo (único em todo o sistema)</label><input type="text" id="grupo-nome" required maxlength="40" placeholder="Ex: Viagem Praia 2027" autocomplete="off"></div>
+          <button type="submit" class="btn btn-primary">Criar grupo</button>
         </form>
         <p class="hint" style="text-align:left;">
-          Use 1 para quem está sozinho, 2 para um casal, 3 para uma família de 3, e assim por diante.
-          O peso só é usado nos lançamentos de "dividir com" em que você marcar a opção de dividir pelo peso; nos demais a divisão é igual.
-          Suas pessoas são só suas: outros usuários não as veem.
+          Depois de criar, escolha as pessoas do grupo entre os usuários cadastrados (o Criador também pode ser escolhido).
+          Quem for escolhido passa a ver o grupo ao entrar na própria conta.
         </p>
       </div>
       <div class="card">
-        <div class="section-title">Minhas pessoas <span class="counter-badge" id="contador-pessoas">0</span></div>
+        <div class="section-title">Meus grupos <span class="counter-badge" id="contador-grupos">0</span></div>
+        <p class="hint" style="text-align:left; margin:0 0 8px;">Aqui aparecem os grupos que você criou e os grupos em que outro usuário escolheu você. Toque num grupo para usá-lo na aba Cálculo.</p>
+        <div id="grupos-list"></div>
+      </div>
+      <div class="card" id="grupo-pessoas-card" style="display:none;">
+        <div class="section-title">Pessoas do grupo <span class="counter-badge" id="contador-pessoas">0</span></div>
+        <p class="hint" id="grupo-pessoas-titulo" style="text-align:left; margin:0 0 12px;"></p>
+        <div class="field" id="grupo-busca-wrap"><input type="text" id="grupo-busca" placeholder="Buscar usuário..." oninput="renderPessoas()" autocomplete="off"></div>
         <div id="pessoas-list"></div>
       </div>
     </section>
@@ -449,6 +459,7 @@
     <section id="screen-calculo" class="screen active">
       <div class="card">
         <div class="section-title">Lançamentos <span class="counter-badge" id="contador-lanc">0</span></div>
+        <div class="field" style="max-width:420px;"><label>Grupo</label><select id="lanc-grupo" onchange="selecionarGrupo(this.value)"></select></div>
         <div id="lanc-aviso" class="hint" style="display:none; text-align:left; margin:0 0 12px;"></div>
         <form id="lanc-form" onsubmit="return handleSalvarLancamento(event)">
           <div class="lanc-linha">
@@ -472,6 +483,7 @@
           <button type="button" class="btn btn-ghost btn-sm" id="lanc-cancelar" style="display:none; margin-top:10px;" onclick="cancelarEdicaoLanc()">Cancelar edição</button>
         </form>
         <p class="hint" style="text-align:left;">
+          Você lança somente em seu próprio nome; só o Criador lança em nome de outra pessoa.
           <b>deve para:</b> a pessoa da esquerda deve o valor à pessoa da direita.
           <b>dividir com:</b> a pessoa da esquerda pagou o valor e ele é dividido igualmente com todos (ou com uma pessoa), incluindo ela mesma. Marcando a opção de peso, cada um paga conforme a quantidade de pessoas cadastrada (ex.: uma família de 3 paga o triplo de quem está sozinho).
         </p>
@@ -633,7 +645,7 @@
 /* =========================================================
    VERSÃO DO APP — aumente esse número a cada atualização
    ========================================================= */
-const APP_VERSION = 'v6';
+const APP_VERSION = 'v11';
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'LaliContas ' + APP_VERSION);
 document.querySelectorAll('.version-tag-top').forEach(el => el.textContent = APP_VERSION);
 
@@ -654,7 +666,11 @@ let pessoas = [];
 let lancamentos = [];
 let contatos = [];
 let contatosPendentes = 0;
-let editingPessoaId = null;
+let usuariosApp = [];
+let grupos = [];
+let todosMembros = [];
+let grupoAtualId = null;
+let editingGrupoId = null;
 let editingLancId = null;
 let ultimoCalculo = null;
 let abaterAtivo = true;
@@ -699,6 +715,7 @@ function iniciais(nome){
 function chaveNome(s){ return String(s || '').trim().toLowerCase(); }
 function lerPeso(v){ const n = parseInt(v, 10); return isNaN(n) || n < 1 ? 1 : Math.min(n, 99); }
 function nomePessoa(id){ return pessoas.find(p => p.id === id)?.nome || '—'; }
+function ehCriador(p){ return String(p?.tipo || '').trim().toUpperCase() === 'C'; }
 
 /* ---------------- CPF ---------------- */
 function mascaraCpf(input){
@@ -776,7 +793,7 @@ function switchScreen(name){
   renderSubtabs();
   window.scrollTo(0, 0);
 
-  if (name === 'perfil' && currentProfile?.tipo === 'C') loadUsuarios();
+  if (name === 'perfil' && ehCriador(currentProfile)) loadUsuarios();
   if (name === 'pessoas' || name === 'calculo' || name === 'relatorio') carregarPessoasLanc();
   if (name === 'help-explicativo') renderHelpExplicativo();
   if (name === 'contato') loadContatos();
@@ -841,6 +858,7 @@ async function handleLogout(){
   await supabaseClient.auth.signOut();
   currentUser = null; currentProfile = null;
   pessoas = []; lancamentos = []; contatos = []; contatosPendentes = 0;
+  usuariosApp = []; grupos = []; todosMembros = []; grupoAtualId = null; editingGrupoId = null; editingLancId = null;
   atualizarUsuarioTopo();
   if (trialTimer){ clearInterval(trialTimer); trialTimer = null; }
   atualizarBadgeContatos();
@@ -887,7 +905,7 @@ async function onAuthReady(user){
     currentProfile = profile;
   }
 
-  const isCreator = profile?.tipo === 'C';
+  const isCreator = ehCriador(profile);
   const liberado = isCreator || profile?.liberado === true;
 
   document.getElementById('auth-screen').style.display = 'none';
@@ -897,6 +915,8 @@ async function onAuthReady(user){
     document.getElementById('pending-screen').style.display = 'flex';
     renderPlanos('pending-planos', { avisoBotao: true });
     renderTrialGratis();
+    const diag = document.getElementById('pending-diag');
+    if (diag) diag.textContent = `Você entrou como ${user.email || ''} (tipo de conta no banco: ${profile?.tipo || 'não definido'}). Se esta conta deveria ser Criador, o tipo dela precisa ser corrigido no banco (veja o SQL da v11).`;
     return;
   }
 
@@ -943,7 +963,7 @@ async function onAuthReady(user){
 
 /* ---------------- Teste grátis ---------------- */
 function trialExpirado(p){
-  return !!(p && p.tipo !== 'C' && p.plano === 'free' && p.liberado === true && p.trial_fim && new Date(p.trial_fim) <= new Date());
+  return !!(p && !ehCriador(p) && p.plano === 'free' && p.liberado === true && p.trial_fim && new Date(p.trial_fim) <= new Date());
 }
 async function bloquearTrialExpirado(){
   const p = currentProfile;
@@ -1216,7 +1236,7 @@ async function loadUsuarios(){
     return (a.nome || '').localeCompare(b.nome || '');
   });
 
-  const pendentes = allProfiles.filter(p => p.tipo !== 'C' && p.liberado !== true);
+  const pendentes = allProfiles.filter(p => !ehCriador(p) && p.liberado !== true);
   const avisos = allProfiles.filter(p => p.aviso_pagamento_em && p.liberado !== true).length;
   const badge = document.getElementById('badge-usuarios');
   const total = pendentes.length + avisos;
@@ -1235,7 +1255,7 @@ function renderUsuarios(){
   }
   const nomesPlano = { mensal: 'Mensal', trimestral: 'Trimestral', anual: 'Anual' };
   list.innerHTML = allProfiles.map(p => {
-    const pendente = p.tipo !== 'C' && p.liberado !== true;
+    const pendente = !ehCriador(p) && p.liberado !== true;
     const trialInfo = p.trial_fim ? `
       <p class="hint" style="text-align:left; margin-top:-6px; margin-bottom:12px;">
         Teste grátis ${new Date(p.trial_fim) > new Date() ? 'expira em ' : 'expirou em '}${new Date(p.trial_fim).toLocaleDateString('pt-BR')}
@@ -1258,8 +1278,8 @@ function renderUsuarios(){
         <div class="field">
           <label>Tipo de conta</label>
           <select id="usr-tipo-${p.id}">
-            <option value="U" ${p.tipo !== 'C' ? 'selected' : ''}>Usuário (U)</option>
-            <option value="C" ${p.tipo === 'C' ? 'selected' : ''}>Criador (C)</option>
+            <option value="U" ${!ehCriador(p) ? 'selected' : ''}>Usuário (U)</option>
+            <option value="C" ${ehCriador(p) ? 'selected' : ''}>Criador (C)</option>
           </select>
         </div>
         <div class="field">
@@ -1386,7 +1406,7 @@ async function selecionarTema(tema){
 
 /* ---------------- Help / Contato ---------------- */
 async function salvarHelpMemo(){
-  if (currentProfile?.tipo !== 'C') return;
+  if (!ehCriador(currentProfile)) return;
   const help_memo = document.getElementById('config-help-memo').value;
   const errEl = document.getElementById('config-help-error');
   errEl.style.display = 'none';
@@ -1427,7 +1447,7 @@ async function renderHelpExplicativo(){
 
 async function loadContatos(){
   if (!currentUser) return;
-  const isCreator = currentProfile?.tipo === 'C';
+  const isCreator = ehCriador(currentProfile);
   let q = supabaseClient.from('contas_contatos').select('*').order('created_at', { ascending: false });
   if (!isCreator) q = q.eq('user_id', currentUser.id);
   const { data, error } = await q;
@@ -1447,7 +1467,7 @@ async function loadContatos(){
 function renderContatos(erroMsg){
   const lista = document.getElementById('contato-lista');
   if (!lista) return;
-  const isCreator = currentProfile?.tipo === 'C';
+  const isCreator = ehCriador(currentProfile);
   document.getElementById('contato-form-card').style.display = isCreator ? 'none' : 'block';
   document.getElementById('contato-lista-titulo').textContent = isCreator ? 'Mensagens recebidas' : 'Minhas mensagens';
   document.getElementById('contador-contatos').textContent = contatos.length;
@@ -1526,7 +1546,7 @@ async function handleEnviarContato(e){
   return false;
 }
 async function responderContato(id){
-  if (currentProfile?.tipo !== 'C') return;
+  if (!ehCriador(currentProfile)) return;
   const campo = document.getElementById('contato-resp-' + id);
   const resposta = campo ? campo.value.trim() : '';
   if (!resposta){ showToast('Escreva a resposta antes de enviar.'); return; }
@@ -1538,7 +1558,7 @@ async function responderContato(id){
   await loadContatos();
 }
 async function excluirContato(id){
-  if (currentProfile?.tipo !== 'C') return;
+  if (!ehCriador(currentProfile)) return;
   if (!confirm('Excluir esta mensagem? Essa ação não pode ser desfeita.')) return;
   const { data, error } = await supabaseClient.from('contas_contatos').delete().eq('id', id).select();
   if (error){ showToast('Erro ao excluir: ' + error.message); return; }
@@ -1548,108 +1568,282 @@ async function excluirContato(id){
 }
 
 /* =========================================================
-   PESSOAS — individuais de cada usuário
+   GRUPOS E PESSOAS (v11)
+   "Pessoas" agora são os usuários (logins) do sistema, escolhidos dentro de um grupo.
+   O nome do grupo é único. Cada usuário vê os grupos que criou e os grupos em que foi escolhido.
+   Usuário comum lança só em seu próprio nome; só o Criador (C) lança em nome de outra pessoa.
    ========================================================= */
-async function loadPessoas(){
+const AVISO_SQL = 'Execute o SQL da v11 no Supabase (arquivo lalicontas_v11.sql) e recarregue a página.';
+
+function chaveGrupoLS(){ return 'lalicontas_grupo_' + (currentUser?.id || ''); }
+function lembrarGrupo(id){ try { if (id) localStorage.setItem(chaveGrupoLS(), id); } catch(e){} }
+function grupoAtual(){ return grupos.find(g => g.id === grupoAtualId) || null; }
+function ehDonoGrupo(g){ return !!g && !!currentUser && g.owner_id === currentUser.id; }
+function nomeUsuario(id){ return usuariosApp.find(u => u.id === id)?.nome || '—'; }
+function rotuloUsuario(u){
+  // se houver nomes iguais, mostra o e-mail mascarado para diferenciar
+  const iguais = usuariosApp.filter(x => chaveNome(x.nome) === chaveNome(u.nome)).length > 1;
+  return iguais && u.email_mascarado ? `${u.nome} (${u.email_mascarado})` : u.nome;
+}
+function podeMexerLanc(l){ return ehCriador(currentProfile) || l.usuario_id === currentUser?.id; }
+
+async function carregarPessoasLanc(){
   if (!currentUser) return;
-  const { data } = await supabaseClient.from('contas_pessoas').select('*').eq('user_id', currentUser.id).order('nome');
-  pessoas = data || [];
-  renderPessoas();
-  popularSelectsLanc();
+  const avisoEl = document.getElementById('grupos-aviso');
+  avisoEl.style.display = 'none';
+  const [ru, rg, rm] = await Promise.all([
+    supabaseClient.rpc('contas_g_listar_usuarios'),
+    supabaseClient.from('contas_grupos').select('*').order('nome', { ascending: true }),
+    supabaseClient.from('contas_grupo_membros').select('*'),
+  ]);
+  const erro = ru.error || rg.error || rm.error;
+  if (erro){
+    usuariosApp = []; grupos = []; todosMembros = [];
+    avisoEl.textContent = 'Não foi possível carregar os grupos (' + erro.message + '). ' + AVISO_SQL;
+    avisoEl.style.display = 'block';
+  } else {
+    usuariosApp = ru.data || [];
+    grupos = rg.data || [];
+    todosMembros = rm.data || [];
+  }
+  if (!grupos.some(g => g.id === grupoAtualId)){
+    let salvo = null;
+    try { salvo = localStorage.getItem(chaveGrupoLS()); } catch(e){}
+    grupoAtualId = grupos.some(g => g.id === salvo) ? salvo : (grupos[0]?.id || null);
+  }
+  await carregarDadosGrupo();
 }
 
-function renderPessoas(){
-  document.getElementById('contador-pessoas').textContent = pessoas.length;
-  const box = document.getElementById('pessoas-list');
-  if (!pessoas.length){
-    box.innerHTML = '<div class="empty-state">Nenhuma pessoa cadastrada ainda.</div>';
+function montarPessoasDoGrupo(){
+  pessoas = todosMembros.filter(m => m.grupo_id === grupoAtualId).map(m => {
+    const u = usuariosApp.find(x => x.id === m.user_id);
+    return { id: m.user_id, nome: u ? rotuloUsuario(u) : 'Usuário removido', peso: lerPeso(m.peso), membro_id: m.id };
+  }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+async function carregarDadosGrupo(){
+  montarPessoasDoGrupo();
+  renderGrupos();
+  popularSelectsLanc();
+  await loadLancamentos();
+}
+
+async function recarregarMembros(){
+  const { data, error } = await supabaseClient.from('contas_grupo_membros').select('*');
+  if (error){ showToast('Não foi possível atualizar as pessoas: ' + error.message); return; }
+  todosMembros = data || [];
+  await carregarDadosGrupo();
+}
+
+async function selecionarGrupo(id){
+  if (!id || id === grupoAtualId) return;
+  grupoAtualId = id;
+  lembrarGrupo(id);
+  editingLancId = null;
+  atualizarBotaoLanc();
+  await carregarDadosGrupo();
+}
+
+/* ---------------- Grupos ---------------- */
+function renderGrupos(){
+  document.getElementById('contador-grupos').textContent = grupos.length;
+  const box = document.getElementById('grupos-list');
+  if (!grupos.length){
+    box.innerHTML = '<div class="empty-state">Você ainda não tem grupos. Crie um acima ou peça para alguém te escolher no grupo dele.</div>';
+    renderPessoas();
     return;
   }
-  box.innerHTML = pessoas.map(p => {
-    if (p.id === editingPessoaId){
+  box.innerHTML = grupos.map(g => {
+    const dono = ehDonoGrupo(g);
+    if (g.id === editingGrupoId){
       return `
         <div class="miner-row" style="flex-direction:column; align-items:stretch; gap:8px;">
-          <div class="grid2">
-            <div class="field" style="margin-bottom:0;"><label>Nome</label><input type="text" id="edit-pessoa-nome-${p.id}" value="${escapeHtml(p.nome)}" maxlength="60"></div>
-            <div class="field" style="margin-bottom:0;"><label>Quantidade de pessoas (peso)</label><input type="number" id="edit-pessoa-peso-${p.id}" value="${lerPeso(p.peso)}" min="1" max="99" step="1" inputmode="numeric"></div>
-          </div>
+          <div class="field" style="margin-bottom:0;"><label>Nome do grupo</label><input type="text" id="edit-grupo-nome-${g.id}" value="${escapeHtml(g.nome)}" maxlength="40"></div>
           <div style="display:flex; gap:8px;">
-            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="salvarEdicaoPessoa('${p.id}')">Salvar</button>
-            <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="editingPessoaId=null; renderPessoas();">Cancelar</button>
+            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="salvarNomeGrupo('${g.id}')">Salvar</button>
+            <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="editingGrupoId=null; renderGrupos();">Cancelar</button>
           </div>
         </div>`;
     }
-    const qtdLanc = lancamentos.filter(l => l.pessoa_id === p.id || l.pessoa2_id === p.id).length;
+    const ativo = g.id === grupoAtualId;
+    const qtd = todosMembros.filter(m => m.grupo_id === g.id).length;
+    const origem = dono ? 'criado por você' : 'criado por ' + escapeHtml(nomeUsuario(g.owner_id));
     return `
-      <div class="miner-row">
-        <div class="miner-info">
-          <div class="avatar">${escapeHtml(iniciais(p.nome))}</div>
+      <div class="miner-row grupo-row ${ativo ? 'ativo' : ''}">
+        <div class="miner-info" style="cursor:pointer; flex:1; min-width:0;" onclick="selecionarGrupo('${g.id}')">
+          <div class="avatar">${escapeHtml(iniciais(g.nome))}</div>
           <div class="miner-info-text">
-            <div class="name">${escapeHtml(p.nome)}</div>
-            <div class="stats">peso ${lerPeso(p.peso)} · ${qtdLanc} lançamento(s)</div>
+            <div class="name">${escapeHtml(g.nome)}${ativo ? '<span class="tag dono">em uso</span>' : ''}</div>
+            <div class="stats">${qtd} pessoa(s) · ${origem}</div>
           </div>
         </div>
         <div class="miner-actions">
-          <button class="icon-btn" onclick="editingPessoaId='${p.id}'; renderPessoas();" title="Editar">✎</button>
-          <button class="icon-btn" onclick="excluirPessoa('${p.id}')" title="Remover">✕</button>
+          ${dono ? `<button class="icon-btn" onclick="editingGrupoId='${g.id}'; renderGrupos();" title="Renomear">✎</button>
+          <button class="icon-btn" onclick="excluirGrupo('${g.id}')" title="Excluir grupo">✕</button>` : ''}
         </div>
+      </div>`;
+  }).join('');
+  renderPessoas();
+}
+
+async function handleCriarGrupo(e){
+  e.preventDefault();
+  const campo = document.getElementById('grupo-nome');
+  const nome = campo.value.trim().replace(/\s+/g, ' ');
+  if (!nome) return false;
+  if (grupos.some(g => chaveNome(g.nome) === chaveNome(nome))){
+    showToast('Já existe um grupo com esse nome. Escolha outro.');
+    return false;
+  }
+  const { data: g, error } = await supabaseClient.from('contas_grupos').insert({ nome, owner_id: currentUser.id }).select().single();
+  if (error){
+    showToast(error.code === '23505'
+      ? 'Já existe um grupo com esse nome (o nome é único no sistema). Escolha outro.'
+      : 'Erro ao criar o grupo: ' + error.message);
+    return false;
+  }
+  // quem cria entra no próprio grupo (pode se remover depois), para poder lançar em seu nome
+  const { error: errM } = await supabaseClient.from('contas_grupo_membros').insert({ grupo_id: g.id, user_id: currentUser.id, peso: 1 });
+  if (errM) showToast('Grupo criado, mas não foi possível incluir você nele: ' + errM.message);
+  campo.value = '';
+  grupoAtualId = g.id;
+  lembrarGrupo(g.id);
+  showToast('Grupo criado. Agora escolha as pessoas dele.');
+  await carregarPessoasLanc();
+  return false;
+}
+
+async function salvarNomeGrupo(id){
+  const g = grupos.find(x => x.id === id);
+  if (!g || !ehDonoGrupo(g)) return;
+  const nome = document.getElementById('edit-grupo-nome-' + id).value.trim().replace(/\s+/g, ' ');
+  if (!nome){ showToast('Informe o nome do grupo.'); return; }
+  if (grupos.some(x => x.id !== id && chaveNome(x.nome) === chaveNome(nome))){
+    showToast('Já existe um grupo com esse nome. Escolha outro.');
+    return;
+  }
+  const { data, error } = await supabaseClient.from('contas_grupos').update({ nome }).eq('id', id).eq('owner_id', currentUser.id).select();
+  if (error){
+    showToast(error.code === '23505' ? 'Já existe um grupo com esse nome (o nome é único no sistema).' : 'Erro ao salvar: ' + error.message);
+    return;
+  }
+  if (!data || !data.length){ showToast('Nada foi salvo — provavelmente falta permissão.'); return; }
+  editingGrupoId = null;
+  showToast('Nome do grupo atualizado.');
+  await carregarPessoasLanc();
+}
+
+async function excluirGrupo(id){
+  const g = grupos.find(x => x.id === id);
+  if (!g || !ehDonoGrupo(g)) return;
+  if (!confirm(`Excluir o grupo "${g.nome}"?\n\nAs pessoas e TODOS os lançamentos dele serão apagados. Essa ação não pode ser desfeita.`)) return;
+  const { data, error } = await supabaseClient.from('contas_grupos').delete().eq('id', id).eq('owner_id', currentUser.id).select();
+  if (error){ showToast('Erro ao excluir: ' + error.message); return; }
+  if (!data || !data.length){ showToast('Nada foi excluído — provavelmente falta permissão.'); return; }
+  if (grupoAtualId === id) grupoAtualId = null;
+  showToast('Grupo excluído.');
+  await carregarPessoasLanc();
+}
+
+/* ---------------- Pessoas do grupo (escolhidas entre os usuários) ---------------- */
+function linhaPessoaSomenteLeitura(p){
+  const u = usuariosApp.find(x => x.id === p.id);
+  return `
+    <div class="miner-row">
+      <div class="miner-info">
+        <div class="avatar">${escapeHtml(iniciais(p.nome))}</div>
+        <div class="miner-info-text">
+          <div class="name">${escapeHtml(p.nome)}${p.id === currentUser?.id ? '<span class="tag">você</span>' : ''}${u?.tipo === 'C' ? '<span class="tag criador">Criador</span>' : ''}</div>
+          <div class="stats">peso ${p.peso}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderPessoas(){
+  const card = document.getElementById('grupo-pessoas-card');
+  if (!card) return;
+  const g = grupoAtual();
+  if (!g){ card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  const dono = ehDonoGrupo(g);
+  document.getElementById('contador-pessoas').textContent = pessoas.length;
+  document.getElementById('grupo-pessoas-titulo').innerHTML = dono
+    ? `Grupo <b>${escapeHtml(g.nome)}</b>: marque os usuários que fazem parte dele (o Criador também pode ser escolhido). O peso (quantidade de pessoas) só é usado nos lançamentos de "dividir com" em que você marcar a divisão por peso; nos demais a divisão é igual.`
+    : `Grupo <b>${escapeHtml(g.nome)}</b>, criado por <b>${escapeHtml(nomeUsuario(g.owner_id))}</b>. Só quem criou o grupo escolhe as pessoas dele.`;
+  document.getElementById('grupo-busca-wrap').style.display = dono ? 'block' : 'none';
+  const box = document.getElementById('pessoas-list');
+
+  if (!dono){
+    box.innerHTML = pessoas.length ? pessoas.map(linhaPessoaSomenteLeitura).join('') : '<div class="empty-state">Nenhuma pessoa neste grupo.</div>';
+    return;
+  }
+
+  const idsMembros = new Set(pessoas.map(p => p.id));
+  const termo = chaveNome(document.getElementById('grupo-busca')?.value);
+  const lista = usuariosApp
+    .filter(u => idsMembros.has(u.id) || u.ativo || u.tipo === 'C')
+    .filter(u => !termo || chaveNome(u.nome).includes(termo))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  if (!lista.length){
+    box.innerHTML = '<div class="empty-state">Nenhum usuário encontrado.</div>';
+    return;
+  }
+  box.innerHTML = lista.map(u => {
+    const m = todosMembros.find(x => x.grupo_id === g.id && x.user_id === u.id);
+    return `
+      <div class="miner-row">
+        <label class="check-line" style="margin:0; flex:1; min-width:0;">
+          <input type="checkbox" ${m ? 'checked' : ''} onchange="alternarMembro('${u.id}', this)">
+          <span class="avatar">${escapeHtml(iniciais(u.nome))}</span>
+          <span style="min-width:0;">${escapeHtml(rotuloUsuario(u))}${u.id === currentUser?.id ? '<span class="tag">você</span>' : ''}${u.tipo === 'C' ? '<span class="tag criador">Criador</span>' : ''}</span>
+        </label>
+        ${m ? `<div style="display:flex; align-items:center; gap:6px;">
+          <span class="hint" style="margin:0;">peso</span>
+          <input type="number" class="peso-input" min="1" max="99" step="1" inputmode="numeric" value="${lerPeso(m.peso)}" onchange="salvarPesoMembro('${m.id}', this.value)">
+        </div>` : ''}
       </div>`;
   }).join('');
 }
 
-async function handleAddPessoa(e){
-  e.preventDefault();
-  const campo = document.getElementById('pessoa-nome');
-  const nome = campo.value.trim().replace(/\s+/g, ' ');
-  if (!nome) return false;
-  if (pessoas.some(p => chaveNome(p.nome) === chaveNome(nome))){
-    showToast('Você já cadastrou uma pessoa com esse nome.');
-    return false;
+async function alternarMembro(userId, el){
+  const g = grupoAtual();
+  if (!g || !ehDonoGrupo(g)){ el.checked = !el.checked; return; }
+  if (el.checked){
+    const { error } = await supabaseClient.from('contas_grupo_membros').insert({ grupo_id: g.id, user_id: userId, peso: 1 });
+    if (error){
+      el.checked = false;
+      showToast(error.code === '23505' ? 'Essa pessoa já está no grupo.' : 'Erro ao adicionar: ' + error.message);
+      return;
+    }
+    showToast('Pessoa adicionada ao grupo.');
+  } else {
+    const qtd = lancamentos.filter(l => l.usuario_id === userId || l.usuario2_id === userId).length;
+    const aviso = qtd ? `\n\nOs ${qtd} lançamento(s) em que ela aparece também serão removidos.` : '';
+    if (!confirm(`Remover "${nomeUsuario(userId)}" do grupo?${aviso}`)){ el.checked = true; return; }
+    const { data, error } = await supabaseClient.from('contas_grupo_membros').delete().eq('grupo_id', g.id).eq('user_id', userId).select();
+    if (error || !data || !data.length){
+      el.checked = true;
+      showToast('Não foi possível remover' + (error ? ': ' + error.message : ' (falta permissão).'));
+      return;
+    }
+    showToast('Pessoa removida do grupo.');
   }
-  const { error } = await supabaseClient.from('contas_pessoas').insert({ user_id: currentUser.id, nome, peso: lerPeso(document.getElementById('pessoa-peso').value) });
-  if (error){
-    showToast(error.code === '23505' ? 'Você já cadastrou uma pessoa com esse nome.' : 'Erro ao cadastrar: ' + error.message);
-    return false;
-  }
-  campo.value = '';
-  document.getElementById('pessoa-peso').value = '1';
-  showToast('Pessoa cadastrada.');
-  await loadPessoas();
-  return false;
+  await recarregarMembros();
 }
 
-async function salvarEdicaoPessoa(id){
-  const nome = document.getElementById('edit-pessoa-nome-' + id).value.trim().replace(/\s+/g, ' ');
-  if (!nome){ showToast('Informe o nome da pessoa.'); return; }
-  if (pessoas.some(p => p.id !== id && chaveNome(p.nome) === chaveNome(nome))){
-    showToast('Você já tem outra pessoa com esse nome.');
-    return;
-  }
-  const { error } = await supabaseClient.from('contas_pessoas').update({ nome, peso: lerPeso(document.getElementById('edit-pessoa-peso-' + id).value) }).eq('id', id).eq('user_id', currentUser.id);
-  if (error){
-    showToast(error.code === '23505' ? 'Você já tem outra pessoa com esse nome.' : 'Erro ao salvar: ' + error.message);
-    return;
-  }
-  editingPessoaId = null;
-  showToast('Pessoa atualizada.');
-  await loadPessoas();
-}
-
-async function excluirPessoa(id){
-  const p = pessoas.find(x => x.id === id);
-  if (!p) return;
-  const qtd = lancamentos.filter(l => l.pessoa_id === id || l.pessoa2_id === id).length;
-  const aviso = qtd ? `\n\nOs ${qtd} lançamento(s) em que ela aparece também serão removidos.` : '';
-  if (!confirm(`Remover "${p.nome}"?${aviso}`)) return;
-  const { error } = await supabaseClient.from('contas_pessoas').delete().eq('id', id).eq('user_id', currentUser.id);
-  if (error){ showToast('Erro ao remover: ' + error.message); return; }
-  showToast('Pessoa removida.');
-  await loadPessoas();
-  await loadLancamentos();
+async function salvarPesoMembro(membroId, valor){
+  const g = grupoAtual();
+  if (!g || !ehDonoGrupo(g)) return;
+  const { data, error } = await supabaseClient.from('contas_grupo_membros').update({ peso: lerPeso(valor) }).eq('id', membroId).select();
+  if (error || !data || !data.length){ showToast('Não foi possível salvar o peso' + (error ? ': ' + error.message : '.')); }
+  else showToast('Peso atualizado.');
+  await recarregarMembros();
 }
 
 /* =========================================================
    LANÇAMENTOS — Item · Pessoa · (deve para | dividir com) · Pessoa/Todos · Valor
+   Pertencem ao grupo escolhido. Usuário comum lança só em seu nome; o Criador lança em nome de qualquer um.
    ========================================================= */
 function parseValorBR(txt){
   let s = String(txt || '').replace(/R\$|\s/g, '');
@@ -1660,20 +1854,20 @@ function parseValorBR(txt){
   return isFinite(n) ? n : NaN;
 }
 
-async function carregarPessoasLanc(){
-  await loadPessoas();
-  await loadLancamentos();
-}
-
 async function loadLancamentos(){
   if (!currentUser) return;
-  const { data, error } = await supabaseClient.from('contas_lancamentos').select('*')
-    .eq('user_id', currentUser.id).order('created_at', { ascending: true });
-  if (error){
-    showToast('Não foi possível carregar os lançamentos: ' + error.message);
+  if (!grupoAtualId){
     lancamentos = [];
   } else {
-    lancamentos = data || [];
+    const { data, error } = await supabaseClient.from('contas_grupo_lancamentos').select('*')
+      .eq('grupo_id', grupoAtualId).order('created_at', { ascending: true });
+    if (error){
+      showToast('Não foi possível carregar os lançamentos: ' + error.message);
+      lancamentos = [];
+    } else {
+      // pessoa_id / pessoa2_id: nomes usados pelo cálculo, relatório e exportação
+      lancamentos = (data || []).map(l => ({ ...l, pessoa_id: l.usuario_id, pessoa2_id: l.usuario2_id }));
+    }
   }
   renderLancamentos();
   renderResultado();
@@ -1682,22 +1876,34 @@ async function loadLancamentos(){
 }
 
 function popularSelectsLanc(){
+  const sg = document.getElementById('lanc-grupo');
+  if (sg){
+    sg.innerHTML = grupos.length
+      ? grupos.map(g => `<option value="${g.id}">${escapeHtml(g.nome)}${ehDonoGrupo(g) ? '' : ' — de ' + escapeHtml(nomeUsuario(g.owner_id))}</option>`).join('')
+      : '<option value="">— nenhum grupo —</option>';
+    if (grupoAtualId) sg.value = grupoAtualId;
+  }
   const s1 = document.getElementById('lanc-p1');
   if (!s1) return;
+  const criador = ehCriador(currentProfile);
+  const euNoGrupo = pessoas.some(p => p.id === currentUser?.id);
+  const opcoes = criador ? pessoas : pessoas.filter(p => p.id === currentUser?.id);
   const atual = s1.value;
-  s1.innerHTML = pessoas.length
-    ? pessoas.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('')
+  s1.innerHTML = opcoes.length
+    ? opcoes.map(p => `<option value="${p.id}">${escapeHtml(p.nome)}</option>`).join('')
     : '<option value="">—</option>';
-  if (atual && pessoas.some(p => p.id === atual)) s1.value = atual;
+  if (atual && opcoes.some(p => p.id === atual)) s1.value = atual;
+  else if (opcoes.length) s1.value = (opcoes.find(p => p.id === currentUser?.id) || opcoes[0]).id;
+  s1.disabled = !criador; // usuário comum só lança em seu próprio nome
   atualizarOpcoesP2();
 
   const aviso = document.getElementById('lanc-aviso');
-  if (pessoas.length < 2){
-    aviso.textContent = 'Cadastre pelo menos 2 pessoas na aba Pessoas para lançar.';
-    aviso.style.display = 'block';
-  } else {
-    aviso.style.display = 'none';
-  }
+  let msg = '';
+  if (!grupos.length) msg = 'Crie um grupo na aba Grupos (ou peça para alguém te escolher no grupo dele) para lançar.';
+  else if (pessoas.length < 2) msg = 'Escolha pelo menos 2 pessoas neste grupo (aba Grupos) para lançar.';
+  else if (!criador && !euNoGrupo) msg = 'Você não está entre as pessoas deste grupo, por isso não pode lançar nele.';
+  aviso.textContent = msg;
+  aviso.style.display = msg ? 'block' : 'none';
 }
 
 function atualizarOpcoesP2(){
@@ -1729,15 +1935,18 @@ function renderLancamentos(){
   const limpar = document.getElementById('lanc-limpar');
   if (!lancamentos.length){
     resumo.textContent = '';
-    box.innerHTML = '<div class="empty-state">Nenhum lançamento ainda. Preencha a linha acima e clique em Adicionar.</div>';
+    box.innerHTML = `<div class="empty-state">${grupoAtualId ? 'Nenhum lançamento ainda. Preencha a linha acima e clique em Adicionar.' : 'Nenhum grupo selecionado.'}</div>`;
     limpar.style.display = 'none';
     return;
   }
   const soma = lancamentos.reduce((s, l) => s + Math.round(Number(l.valor) * 100), 0);
   resumo.textContent = `${lancamentos.length} lançamento(s) · total lançado ${brlCent(soma)}`;
-  limpar.style.display = 'inline-flex';
+  const criador = ehCriador(currentProfile);
+  limpar.textContent = criador ? 'Apagar todos os lançamentos do grupo' : 'Apagar meus lançamentos';
+  limpar.style.display = lancamentos.some(podeMexerLanc) ? 'inline-flex' : 'none';
   box.innerHTML = lancamentos.map((l, i) => {
     const acao = textoAcao(l);
+    const pode = podeMexerLanc(l);
     return `
       <div class="miner-row ${l.id === editingLancId ? 'editando' : ''}">
         <div class="miner-info">
@@ -1749,8 +1958,8 @@ function renderLancamentos(){
         </div>
         <div class="valor-total">${brl(l.valor)}</div>
         <div class="miner-actions">
-          <button class="icon-btn" onclick="iniciarEdicaoLanc('${l.id}')" title="Editar">✎</button>
-          <button class="icon-btn" onclick="excluirLancamento('${l.id}')" title="Remover">✕</button>
+          ${pode ? `<button class="icon-btn" onclick="iniciarEdicaoLanc('${l.id}')" title="Editar">✎</button>
+          <button class="icon-btn" onclick="excluirLancamento('${l.id}')" title="Remover">✕</button>` : ''}
         </div>
       </div>`;
   }).join('');
@@ -1767,21 +1976,26 @@ async function handleSalvarLancamento(e){
   const tipo = document.getElementById('lanc-tipo').value;
   const p2 = document.getElementById('lanc-p2').value;
   const valor = parseValorBR(document.getElementById('lanc-valor').value);
+  const criador = ehCriador(currentProfile);
 
-  if (pessoas.length < 2) return erro('Cadastre pelo menos 2 pessoas na aba Pessoas.');
+  if (!grupoAtualId) return erro('Escolha ou crie um grupo na aba Grupos.');
+  if (pessoas.length < 2) return erro('O grupo precisa ter pelo menos 2 pessoas (aba Grupos).');
   if (!item) return erro('Digite o item.');
-  if (!p1) return erro('Escolha a pessoa.');
+  if (!p1) return erro(criador ? 'Escolha a pessoa.' : 'Você não está entre as pessoas deste grupo.');
+  if (!criador && p1 !== currentUser.id) return erro('Você só pode lançar em seu próprio nome. Só o Criador lança em nome de outra pessoa.');
   if (!p2) return erro(tipo === 'dividir' ? 'Escolha com quem dividir.' : 'Escolha para quem ela deve.');
   if (p2 === p1) return erro('Não é possível escolher a mesma pessoa.');
   if (isNaN(valor) || Math.round(valor * 100) <= 0) return erro('Digite um valor maior que zero (ex: 30,00).');
 
-  const payload = { item, pessoa_id: p1, tipo, pessoa2_id: p2 === 'todos' ? null : p2, valor: Math.round(valor * 100) / 100,
+  const payload = { item, usuario_id: p1, tipo, usuario2_id: p2 === 'todos' ? null : p2, valor: Math.round(valor * 100) / 100,
     usar_peso: tipo === 'dividir' && document.getElementById('lanc-usar-peso').checked };
-  let error;
+  let error, data;
   if (editingLancId){
-    ({ error } = await supabaseClient.from('contas_lancamentos').update(payload).eq('id', editingLancId).eq('user_id', currentUser.id));
+    ({ data, error } = await supabaseClient.from('contas_grupo_lancamentos').update(payload)
+      .eq('id', editingLancId).eq('grupo_id', grupoAtualId).select());
+    if (!error && (!data || !data.length)) return erro('Não foi possível alterar: você não tem permissão para este lançamento.');
   } else {
-    ({ error } = await supabaseClient.from('contas_lancamentos').insert({ ...payload, user_id: currentUser.id }));
+    ({ error } = await supabaseClient.from('contas_grupo_lancamentos').insert({ ...payload, grupo_id: grupoAtualId, criado_por: currentUser.id }));
   }
   if (error) return erro('Erro ao salvar: ' + error.message);
 
@@ -1805,6 +2019,7 @@ function atualizarBotaoLanc(){
 function iniciarEdicaoLanc(id){
   const l = lancamentos.find(x => x.id === id);
   if (!l) return;
+  if (!podeMexerLanc(l)){ showToast('Você só pode alterar lançamentos feitos em seu nome.'); return; }
   editingLancId = id;
   document.getElementById('lanc-item').value = l.item;
   document.getElementById('lanc-p1').value = l.pessoa_id;
@@ -1830,18 +2045,28 @@ function cancelarEdicaoLanc(){
 
 async function excluirLancamento(id){
   const l = lancamentos.find(x => x.id === id);
-  if (!l || !confirm(`Remover o lançamento "${l.item}"?`)) return;
-  const { error } = await supabaseClient.from('contas_lancamentos').delete().eq('id', id).eq('user_id', currentUser.id);
+  if (!l || !podeMexerLanc(l)) return;
+  if (!confirm(`Remover o lançamento "${l.item}"?`)) return;
+  const { data, error } = await supabaseClient.from('contas_grupo_lancamentos').delete().eq('id', id).eq('grupo_id', grupoAtualId).select();
   if (error){ showToast('Erro ao remover: ' + error.message); return; }
+  if (!data || !data.length){ showToast('Nada foi removido — provavelmente falta permissão.'); return; }
   if (editingLancId === id){ editingLancId = null; atualizarBotaoLanc(); }
   showToast('Lançamento removido.');
   await loadLancamentos();
 }
 
 async function limparLancamentos(){
-  if (!lancamentos.length) return;
-  if (!confirm(`Apagar TODOS os ${lancamentos.length} lançamentos? As pessoas cadastradas continuam. Essa ação não pode ser desfeita.`)) return;
-  const { error } = await supabaseClient.from('contas_lancamentos').delete().eq('user_id', currentUser.id);
+  const criador = ehCriador(currentProfile);
+  const alvo = lancamentos.filter(podeMexerLanc);
+  if (!grupoAtualId || !alvo.length) return;
+  const nomeGrupo = grupoAtual()?.nome || '';
+  const msg = criador
+    ? `Apagar TODOS os ${alvo.length} lançamentos do grupo "${nomeGrupo}"? As pessoas do grupo continuam. Essa ação não pode ser desfeita.`
+    : `Apagar os seus ${alvo.length} lançamentos do grupo "${nomeGrupo}"? Os lançamentos de outras pessoas continuam. Essa ação não pode ser desfeita.`;
+  if (!confirm(msg)) return;
+  let q = supabaseClient.from('contas_grupo_lancamentos').delete().eq('grupo_id', grupoAtualId);
+  if (!criador) q = q.eq('usuario_id', currentUser.id);
+  const { error } = await q;
   if (error){ showToast('Erro ao apagar: ' + error.message); return; }
   editingLancId = null;
   atualizarBotaoLanc();
@@ -2015,7 +2240,8 @@ function gerarTextoExportacao(){
   L.push(`LaliContas ${APP_VERSION} — exportação de lançamentos`);
   L.push(`Gerado em: ${new Date().toLocaleString('pt-BR')}` + (quem ? ` · Usuário: ${quem}` : ''));
   L.push('');
-  L.push(`PESSOAS (${pessoas.length}) — nome | peso`);
+  L.push(`Grupo: ${grupoAtual()?.nome || '—'}`);
+  L.push(`PESSOAS DO GRUPO (${pessoas.length}) — nome | peso`);
   pessoas.forEach((p, i) => L.push(`${i + 1}. ${p.nome} | peso ${lerPeso(p.peso)}`));
   L.push('');
   L.push(`LANÇAMENTOS (${lancamentos.length}) — na ordem em que foram digitados`);
@@ -2069,7 +2295,7 @@ function renderRelatorio(){
   const box = document.getElementById('relatorio-folha');
   if (!box) return;
   if (pessoas.length < 2){
-    box.innerHTML = '<div class="folha-vazio">Cadastre pelo menos 2 pessoas (aba Pessoas) e faça os lançamentos (aba Cálculo) para gerar o relatório.</div>';
+    box.innerHTML = '<div class="folha-vazio">Escolha um grupo com pelo menos 2 pessoas (aba Grupos) e faça os lançamentos (aba Cálculo) para gerar o relatório.</div>';
     return;
   }
   const r = calcularResultado(pessoas, lancamentos, abaterAtivo);
@@ -2126,6 +2352,7 @@ function renderRelatorio(){
   box.innerHTML = `
     <h1>LaliContas — Relatório de acerto de contas</h1>
     <div class="folha-meta">
+      Grupo: <b>${escapeHtml(grupoAtual()?.nome || '—')}</b><br>
       Emitido em ${emitido}${por ? ' · por ' + escapeHtml(por) : ''}<br>
       ${n} pessoa(s) · ${lancamentos.length} lançamento(s) · total lançado ${brlCent(somaLanc)}
     </div>
