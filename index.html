@@ -368,7 +368,7 @@
     </form>
 
     <form id="form-signup" style="display:none;" onsubmit="return handleSignup(event)">
-      <div class="field"><label>Nome</label><input type="text" id="signup-name" required placeholder="Seu nome"></div>
+      <div class="field"><label>Nome completo</label><input type="text" id="signup-name" required maxlength="80" autocomplete="name" placeholder="Nome e sobrenome (não use o e-mail)"></div>
       <div class="field"><label>CPF</label><input type="text" id="signup-cpf" required placeholder="000.000.000-00" maxlength="14" inputmode="numeric" oninput="mascaraCpf(this)"></div>
       <div class="field"><label>E-mail</label><input type="email" id="signup-email" required placeholder="voce@email.com"></div>
       <div class="field"><label>Senha</label><input type="password" id="signup-password" required minlength="6" placeholder="mínimo 6 caracteres"></div>
@@ -397,6 +397,23 @@
     <p class="hint" id="pending-diag" style="text-align:left;"></p>
     <button type="button" class="btn btn-ghost" onclick="handleLogout()" style="margin-top:6px;">Sair</button>
     <div class="version-tag" id="version-tag-pending"></div>
+  </div>
+</div>
+
+<!-- ================= NOME COMPLETO OBRIGATÓRIO ================= -->
+<div id="nome-screen" style="display:none; min-height:100vh; flex-direction:column; align-items:center; justify-content:center; padding:28px;">
+  <div class="auth-box" style="max-width:420px;">
+    <div class="auth-hero">
+      <div class="coin">L$</div>
+      <h1>Complete seu cadastro</h1>
+      <p>Para usar o LaliContas, informe seu nome completo. Ele é o nome que as outras pessoas veem ao escolher você nos grupos.</p>
+    </div>
+    <form onsubmit="return handleSalvarNomeCompleto(event)">
+      <div class="field"><label>Nome completo</label><input type="text" id="nome-obrig" required maxlength="80" autocomplete="name" placeholder="Nome e sobrenome (não use o e-mail)"></div>
+      <button type="submit" class="btn btn-primary">Salvar e continuar</button>
+      <div class="error-msg" id="nome-obrig-error"></div>
+    </form>
+    <button type="button" class="btn btn-ghost" onclick="handleLogout()" style="margin-top:10px;">Sair</button>
   </div>
 </div>
 
@@ -645,7 +662,7 @@
 /* =========================================================
    VERSÃO DO APP — aumente esse número a cada atualização
    ========================================================= */
-const APP_VERSION = 'v11';
+const APP_VERSION = 'v13';
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'LaliContas ' + APP_VERSION);
 document.querySelectorAll('.version-tag-top').forEach(el => el.textContent = APP_VERSION);
 
@@ -715,6 +732,12 @@ function iniciais(nome){
 function chaveNome(s){ return String(s || '').trim().toLowerCase(); }
 function lerPeso(v){ const n = parseInt(v, 10); return isNaN(n) || n < 1 ? 1 : Math.min(n, 99); }
 function nomePessoa(id){ return pessoas.find(p => p.id === id)?.nome || '—'; }
+function nomeCompletoValido(n){
+  const t = String(n || '').trim().replace(/\s+/g, ' ');
+  if (t.length < 5 || t.includes('@')) return false;
+  return /^[\p{L}][\p{L}'.\-]*( [\p{L}][\p{L}'.\-]*)+$/u.test(t);
+}
+const MSG_NOME = 'Informe seu nome completo (nome e sobrenome), sem usar o e-mail.';
 function ehCriador(p){ return String(p?.tipo || '').trim().toUpperCase() === 'C'; }
 
 /* ---------------- CPF ---------------- */
@@ -833,13 +856,18 @@ async function handleSignup(e){
   const errEl = document.getElementById('signup-error');
   errEl.style.display = 'none';
 
+  if (!nomeCompletoValido(nome)){
+    errEl.textContent = MSG_NOME;
+    errEl.style.display = 'block';
+    return false;
+  }
   if (!validarCpf(cpf)){
     errEl.textContent = 'CPF inválido. Confira os números digitados.';
     errEl.style.display = 'block';
     return false;
   }
 
-  const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { nome, cpf } } });
+  const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { nome: nome.replace(/\s+/g, ' '), cpf } } });
   if (error){
     errEl.textContent = error.message.includes('already') ? 'Este e-mail já está cadastrado.' : ('Erro: ' + error.message);
     errEl.style.display = 'block';
@@ -854,6 +882,26 @@ async function handleSignup(e){
   return false;
 }
 
+async function handleSalvarNomeCompleto(e){
+  e.preventDefault();
+  const errEl = document.getElementById('nome-obrig-error');
+  errEl.style.display = 'none';
+  const nome = document.getElementById('nome-obrig').value.trim().replace(/\s+/g, ' ');
+  if (!nomeCompletoValido(nome)){
+    errEl.textContent = MSG_NOME;
+    errEl.style.display = 'block';
+    return false;
+  }
+  const { error } = await supabaseClient.from('contas_profiles').update({ nome }).eq('id', currentUser.id);
+  if (error){
+    errEl.textContent = 'Não foi possível salvar agora: ' + error.message;
+    errEl.style.display = 'block';
+    return false;
+  }
+  await onAuthReady(currentUser);
+  return false;
+}
+
 async function handleLogout(){
   await supabaseClient.auth.signOut();
   currentUser = null; currentProfile = null;
@@ -864,6 +912,7 @@ async function handleLogout(){
   atualizarBadgeContatos();
   document.getElementById('app').classList.remove('active');
   document.getElementById('pending-screen').style.display = 'none';
+  document.getElementById('nome-screen').style.display = 'none';
   document.getElementById('auth-screen').style.display = 'flex';
 }
 
@@ -883,7 +932,7 @@ async function onAuthReady(user){
 
   if (!profile){
     const { data: created, error: errCreate } = await supabaseClient.from('contas_profiles')
-      .insert({ id: user.id, email: user.email, nome: user.user_metadata?.nome || user.email, cpf: user.user_metadata?.cpf || null, tipo: 'U', liberado: false })
+      .insert({ id: user.id, email: user.email, nome: nomeCompletoValido(user.user_metadata?.nome) ? user.user_metadata.nome : '', cpf: user.user_metadata?.cpf || null, tipo: 'U', liberado: false })
       .select().maybeSingle();
     if (errCreate){
       const errEl = document.getElementById('login-error');
@@ -896,6 +945,18 @@ async function onAuthReady(user){
     profile = created;
   }
   currentProfile = profile;
+
+  // nome vazio ou só o e-mail: obriga a informar o nome completo antes de entrar
+  if (!nomeCompletoValido(profile?.nome)){
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('pending-screen').style.display = 'none';
+    document.getElementById('app').classList.remove('active');
+    document.getElementById('nome-screen').style.display = 'flex';
+    const campo = document.getElementById('nome-obrig');
+    campo.value = String(profile?.nome || '').includes('@') ? '' : (profile?.nome || '');
+    return;
+  }
+  document.getElementById('nome-screen').style.display = 'none';
 
   await carregarConfiguracoes();
 
@@ -1269,11 +1330,12 @@ function renderUsuarios(){
     return `
       <div class="usuario-row">
         <div class="top">
-          <div><div class="nome">${escapeHtml(p.nome || p.email || '—')}</div><div class="email">${escapeHtml(p.email || '')}</div></div>
+          <div><div class="nome">${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : '<i>(sem nome completo)</i>'}</div><div class="email">${escapeHtml(p.email || '')}</div></div>
           <span class="status-pill ${pendente ? 'pendente' : 'liberado'}">${pendente ? 'Pendente' : 'Liberado'}</span>
         </div>
         ${avisoInfo}${trialInfo}
-        <div class="field"><label>Nome</label><input type="text" id="usr-nome-${p.id}" value="${escapeHtml(p.nome || '')}"></div>
+        <div class="field"><label>Nome completo</label><input type="text" id="usr-nome-${p.id}" maxlength="80" value="${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : ''}" placeholder="Nome e sobrenome (ainda não informado)"></div>
+        <div class="field"><label>E-mail (login)</label><input type="text" value="${escapeHtml(p.email || '')}" readonly style="opacity:.75;"></div>
         <div class="field"><label>CPF</label><input type="text" id="usr-cpf-${p.id}" value="${formatarCpf(p.cpf) || ''}" maxlength="14" inputmode="numeric" oninput="mascaraCpf(this)"></div>
         <div class="field">
           <label>Tipo de conta</label>
@@ -1298,7 +1360,10 @@ function renderUsuarios(){
   }).join('');
 }
 async function salvarUsuario(id){
-  const nome = document.getElementById(`usr-nome-${id}`).value.trim();
+  const nome = document.getElementById(`usr-nome-${id}`).value.trim().replace(/\s+/g, ' ');
+  const nomeAtual = allProfiles.find(x => x.id === id)?.nome;
+  if (!nome && !nomeCompletoValido(nomeAtual)){ /* mantém sem nome: o usuário será obrigado a informar ao entrar */ }
+  else if (!nomeCompletoValido(nome)){ showToast(MSG_NOME); return; }
   const cpf = document.getElementById(`usr-cpf-${id}`).value.replace(/\D/g, '');
   const tipo = document.getElementById(`usr-tipo-${id}`).value;
   const plano = document.getElementById(`usr-plano-${id}`).value || null;
@@ -1306,7 +1371,8 @@ async function salvarUsuario(id){
 
   if (cpf && !validarCpf(cpf)){ showToast('CPF inválido para este usuário.'); return; }
 
-  const payload = { nome, cpf: cpf || null, tipo, plano, liberado };
+  const payload = { cpf: cpf || null, tipo, plano, liberado };
+  if (nome) payload.nome = nome;
   if (liberado){
     payload.aviso_pagamento_em = null;
     payload.aviso_pagamento_plano = null;
@@ -1332,8 +1398,13 @@ async function handleSalvarPerfil(e){
   errEl.style.display = 'none';
   hintEl.style.display = 'none';
 
-  const nome = document.getElementById('perfil-nome').value.trim();
+  const nome = document.getElementById('perfil-nome').value.trim().replace(/\s+/g, ' ');
   const cpf = document.getElementById('perfil-cpf').value.replace(/\D/g, '');
+  if (!nomeCompletoValido(nome)){
+    errEl.textContent = MSG_NOME;
+    errEl.style.display = 'block';
+    return false;
+  }
   const emailNovo = document.getElementById('perfil-email').value.trim();
   const emailMudou = emailNovo && emailNovo !== currentUser.email;
 
