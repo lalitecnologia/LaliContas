@@ -368,7 +368,7 @@
     </form>
 
     <form id="form-signup" style="display:none;" onsubmit="return handleSignup(event)">
-      <div class="field"><label>Nome completo</label><input type="text" id="signup-name" required maxlength="80" autocomplete="name" placeholder="Nome e sobrenome (não use o e-mail)"></div>
+      <div class="field"><label>Nome</label><input type="text" id="signup-name" required maxlength="80" autocomplete="name" placeholder="Seu nome (não use o e-mail)"></div>
       <div class="field"><label>CPF</label><input type="text" id="signup-cpf" required placeholder="000.000.000-00" maxlength="14" inputmode="numeric" oninput="mascaraCpf(this)"></div>
       <div class="field"><label>E-mail</label><input type="email" id="signup-email" required placeholder="voce@email.com"></div>
       <div class="field"><label>Senha</label><input type="password" id="signup-password" required minlength="6" placeholder="mínimo 6 caracteres"></div>
@@ -405,11 +405,11 @@
   <div class="auth-box" style="max-width:420px;">
     <div class="auth-hero">
       <div class="coin">L$</div>
-      <h1>Complete seu cadastro</h1>
-      <p>Para usar o LaliContas, informe seu nome completo. Ele é o nome que as outras pessoas veem ao escolher você nos grupos.</p>
+      <h1>Informe seu nome</h1>
+      <p>Para usar o LaliContas, informe seu nome. Ele é o nome que as outras pessoas veem ao escolher você nos grupos.</p>
     </div>
     <form onsubmit="return handleSalvarNomeCompleto(event)">
-      <div class="field"><label>Nome completo</label><input type="text" id="nome-obrig" required maxlength="80" autocomplete="name" placeholder="Nome e sobrenome (não use o e-mail)"></div>
+      <div class="field"><label>Nome</label><input type="text" id="nome-obrig" required maxlength="80" autocomplete="name" placeholder="Seu nome (não use o e-mail)"></div>
       <button type="submit" class="btn btn-primary">Salvar e continuar</button>
       <div class="error-msg" id="nome-obrig-error"></div>
     </form>
@@ -662,7 +662,7 @@
 /* =========================================================
    VERSÃO DO APP — aumente esse número a cada atualização
    ========================================================= */
-const APP_VERSION = 'v14';
+const APP_VERSION = 'v15';
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'LaliContas ' + APP_VERSION);
 document.querySelectorAll('.version-tag-top').forEach(el => el.textContent = APP_VERSION);
 
@@ -734,10 +734,9 @@ function lerPeso(v){ const n = parseInt(v, 10); return isNaN(n) || n < 1 ? 1 : M
 function nomePessoa(id){ return pessoas.find(p => p.id === id)?.nome || '—'; }
 function nomeCompletoValido(n){
   const t = String(n || '').trim().replace(/\s+/g, ' ');
-  if (t.length < 5 || t.includes('@')) return false;
-  return /^[\p{L}][\p{L}'.\-]*( [\p{L}][\p{L}'.\-]*)+$/u.test(t);
+  return t.length >= 2 && !t.includes('@') && /\p{L}/u.test(t);
 }
-const MSG_NOME = 'Informe seu nome completo (nome e sobrenome), sem usar o e-mail.';
+const MSG_NOME = 'Informe seu nome (pode ser só o primeiro nome), sem usar o e-mail.';
 function ehCriador(p){ return String(p?.tipo || '').trim().toUpperCase() === 'C'; }
 
 /* ---------------- CPF ---------------- */
@@ -1330,11 +1329,11 @@ function renderUsuarios(){
     return `
       <div class="usuario-row">
         <div class="top">
-          <div><div class="nome">${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : '<i>(sem nome completo)</i>'}</div><div class="email">${escapeHtml(p.email || '')}</div></div>
+          <div><div class="nome">${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : '<i>(sem nome)</i>'}</div><div class="email">${escapeHtml(p.email || '')}</div></div>
           <span class="status-pill ${pendente ? 'pendente' : 'liberado'}">${pendente ? 'Pendente' : 'Liberado'}</span>
         </div>
         ${avisoInfo}${trialInfo}
-        <div class="field"><label>Nome completo</label><input type="text" id="usr-nome-${p.id}" maxlength="80" value="${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : ''}" placeholder="Nome e sobrenome (ainda não informado)"></div>
+        <div class="field"><label>Nome</label><input type="text" id="usr-nome-${p.id}" maxlength="80" value="${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : ''}" placeholder="Nome (ainda não informado)"></div>
         <div class="field"><label>E-mail (login)</label><input type="email" id="usr-email-${p.id}" maxlength="120" value="${escapeHtml(p.email || '')}"></div>
         <div class="field"><label>CPF</label><input type="text" id="usr-cpf-${p.id}" value="${formatarCpf(p.cpf) || ''}" maxlength="14" inputmode="numeric" oninput="mascaraCpf(this)"></div>
         <div class="field">
