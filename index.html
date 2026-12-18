@@ -228,6 +228,21 @@
   .usuario-row .top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;}
   .usuario-row .nome{font-weight:600; font-size:14px;}
   .usuario-row .email{font-size:11px; color:var(--muted); font-family:'JetBrains Mono'; margin-top:2px;}
+  /* v16: lista de usuários em grade (igual ao LaliCoin); clicar na linha abre os dados */
+  .usuario-row.com-grid{padding:0;}
+  .usuario-grid{display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto; gap:10px; align-items:center; padding:12px 8px; cursor:pointer; border-radius:8px;}
+  .usuario-grid:hover{background:rgba(128,128,128,.08);}
+  .usuario-grid.cabecalho{cursor:default; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; padding:6px 8px; border-bottom:1px solid var(--border); border-radius:0;}
+  .usuario-grid.cabecalho:hover{background:none;}
+  .usuario-grid .cel{font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .usuario-grid .cel.venceu{color:#e5484d;}
+  .usuario-row.aberto > .usuario-grid{background:rgba(128,128,128,.08);}
+  .usuario-detalhe{padding:12px 8px 16px;}
+  @media (max-width:560px){
+    .usuario-grid{grid-template-columns:minmax(0,1fr) auto;}
+    .usuario-grid.cabecalho{display:none;}
+    .usuario-grid .cel-plano, .usuario-grid .cel-exp{grid-column:1 / -1; font-size:12px; color:var(--muted);}
+  }
   .status-pill{font-size:10px; padding:3px 9px; border-radius:100px; font-family:'JetBrains Mono'; text-transform:uppercase; letter-spacing:0.04em; white-space:nowrap;}
   .status-pill.pendente{color:var(--danger); border:1px solid var(--danger); background:rgba(225,85,74,0.1);}
   .status-pill.liberado{color:var(--success); border:1px solid var(--success); background:rgba(76,175,109,0.1);}
@@ -552,7 +567,8 @@
         <div class="section-title">Todos os usuários</div>
         <p class="hint" style="margin-bottom:10px; text-align:left;">
           Como Criador, você pode ver e alterar os dados de qualquer usuário aqui, incluindo liberar
-          o acesso de quem acabou de se cadastrar. Usuários comuns só veem e alteram o próprio perfil.
+          o acesso de quem acabou de se cadastrar e conceder mais dias de plano Free. Clique numa linha para abrir os dados.
+          Usuários comuns só veem e alteram o próprio perfil.
         </p>
         <div id="usuarios-list"></div>
       </div>
@@ -662,7 +678,7 @@
 /* =========================================================
    VERSÃO DO APP — aumente esse número a cada atualização
    ========================================================= */
-const APP_VERSION = 'v15';
+const APP_VERSION = 'v16';
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'LaliContas ' + APP_VERSION);
 document.querySelectorAll('.version-tag-top').forEach(el => el.textContent = APP_VERSION);
 
@@ -1306,6 +1322,12 @@ async function loadUsuarios(){
   renderUsuarios();
   return pendentes.length;
 }
+// v16: lista em grade; clicar numa linha abre/fecha os dados pra alterar (uma aberta por vez)
+let usuarioAbertoId = null;
+function toggleUsuario(id){
+  usuarioAbertoId = usuarioAbertoId === id ? null : id;
+  renderUsuarios();
+}
 function renderUsuarios(){
   const list = document.getElementById('usuarios-list');
   if (!list) return;
@@ -1314,8 +1336,15 @@ function renderUsuarios(){
     return;
   }
   const nomesPlano = { mensal: 'Mensal', trimestral: 'Trimestral', anual: 'Anual' };
-  list.innerHTML = allProfiles.map(p => {
+  const nomesPlanoGrid = { free: 'Free', mensal: 'Mensal', trimestral: 'Trimestral', anual: 'Anual' };
+  const cabecalho = `<div class="usuario-grid cabecalho"><div>Nome / E-mail</div><div>Plano</div><div>Expira</div><div>Status</div></div>`;
+  list.innerHTML = cabecalho + allProfiles.map(p => {
     const pendente = !ehCriador(p) && p.liberado !== true;
+    const aberto = usuarioAbertoId === p.id;
+    const expirou = !!(p.trial_fim && new Date(p.trial_fim) <= new Date());
+    const expTexto = p.plano === 'free' && p.trial_fim
+      ? (expirou ? 'Expirou ' : 'Expira ') + new Date(p.trial_fim).toLocaleDateString('pt-BR')
+      : '—';
     const trialInfo = p.trial_fim ? `
       <p class="hint" style="text-align:left; margin-top:-6px; margin-bottom:12px;">
         Teste grátis ${new Date(p.trial_fim) > new Date() ? 'expira em ' : 'expirou em '}${new Date(p.trial_fim).toLocaleDateString('pt-BR')}
@@ -1326,37 +1355,72 @@ function renderUsuarios(){
         💰 Avisou pagamento do plano <b>${escapeHtml(nomesPlano[p.aviso_pagamento_plano] || p.aviso_pagamento_plano || '—')}</b>
         em ${new Date(p.aviso_pagamento_em).toLocaleString('pt-BR')} — confira o extrato Pix antes de liberar.
       </div>` : '';
+    const nomeOk = nomeCompletoValido(p.nome);
     return `
-      <div class="usuario-row">
-        <div class="top">
-          <div><div class="nome">${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : '<i>(sem nome)</i>'}</div><div class="email">${escapeHtml(p.email || '')}</div></div>
+      <div class="usuario-row com-grid ${aberto ? 'aberto' : ''}">
+        <div class="usuario-grid" onclick="toggleUsuario('${p.id}')">
+          <div class="cel" style="min-width:0;">
+            <div class="nome" style="overflow:hidden; text-overflow:ellipsis;">${nomeOk ? escapeHtml(p.nome) : '<i>(sem nome)</i>'}${avisoPendente ? ' <span title="Pedido pendente">💰</span>' : ''}</div>
+            <div class="email" style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.email || '')}</div>
+          </div>
+          <div class="cel cel-plano">${ehCriador(p) ? 'Criador' : (p.plano ? escapeHtml(nomesPlanoGrid[p.plano] || p.plano) : 'Sem plano')}</div>
+          <div class="cel cel-exp ${p.plano === 'free' && expirou ? 'venceu' : ''}">${expTexto}</div>
           <span class="status-pill ${pendente ? 'pendente' : 'liberado'}">${pendente ? 'Pendente' : 'Liberado'}</span>
         </div>
-        ${avisoInfo}${trialInfo}
-        <div class="field"><label>Nome</label><input type="text" id="usr-nome-${p.id}" maxlength="80" value="${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : ''}" placeholder="Nome (ainda não informado)"></div>
-        <div class="field"><label>E-mail (login)</label><input type="email" id="usr-email-${p.id}" maxlength="120" value="${escapeHtml(p.email || '')}"></div>
-        <div class="field"><label>CPF</label><input type="text" id="usr-cpf-${p.id}" value="${formatarCpf(p.cpf) || ''}" maxlength="14" inputmode="numeric" oninput="mascaraCpf(this)"></div>
-        <div class="field">
-          <label>Tipo de conta</label>
-          <select id="usr-tipo-${p.id}">
-            <option value="U" ${!ehCriador(p) ? 'selected' : ''}>Usuário (U)</option>
-            <option value="C" ${ehCriador(p) ? 'selected' : ''}>Criador (C)</option>
-          </select>
+        <div class="usuario-detalhe" style="display:${aberto ? 'block' : 'none'};">
+          ${avisoInfo}${trialInfo}
+          <div class="field"><label>Nome</label><input type="text" id="usr-nome-${p.id}" maxlength="80" value="${nomeOk ? escapeHtml(p.nome) : ''}" placeholder="Nome (ainda não informado)"></div>
+          <div class="field"><label>E-mail (login)</label><input type="email" id="usr-email-${p.id}" maxlength="120" value="${escapeHtml(p.email || '')}"></div>
+          <div class="field"><label>CPF</label><input type="text" id="usr-cpf-${p.id}" value="${formatarCpf(p.cpf) || ''}" maxlength="14" inputmode="numeric" oninput="mascaraCpf(this)"></div>
+          <div class="field">
+            <label>Tipo de conta</label>
+            <select id="usr-tipo-${p.id}">
+              <option value="U" ${!ehCriador(p) ? 'selected' : ''}>Usuário (U)</option>
+              <option value="C" ${ehCriador(p) ? 'selected' : ''}>Criador (C)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Plano</label>
+            <select id="usr-plano-${p.id}">
+              <option value="" ${!p.plano ? 'selected' : ''}>Sem plano</option>
+              <option value="free" ${p.plano === 'free' ? 'selected' : ''}>Free</option>
+              <option value="mensal" ${p.plano === 'mensal' ? 'selected' : ''}>Mensal</option>
+              <option value="trimestral" ${p.plano === 'trimestral' ? 'selected' : ''}>Trimestral</option>
+              <option value="anual" ${p.plano === 'anual' ? 'selected' : ''}>Anual</option>
+            </select>
+          </div>
+          <label class="check-line"><input type="checkbox" id="usr-liberado-${p.id}" ${p.liberado ? 'checked' : ''}> Acesso liberado</label>
+          <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="salvarUsuario('${p.id}')">Salvar</button>
+          ${!ehCriador(p) ? `
+          <div class="field" style="margin-top:14px;">
+            <label>Conceder dias de acesso free</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="number" id="usr-dias-${p.id}" min="1" max="3650" value="${currentConfig?.dias_trial_free ?? 7}" inputmode="numeric">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="concederDiasFree('${p.id}')">Conceder</button>
+            </div>
+            <p class="hint" style="text-align:left; margin-top:6px;">Soma os dias ao prazo atual (ou a partir de hoje, se já venceu) e libera o acesso no plano Free.</p>
+          </div>` : ''}
         </div>
-        <div class="field">
-          <label>Plano</label>
-          <select id="usr-plano-${p.id}">
-            <option value="" ${!p.plano ? 'selected' : ''}>Sem plano</option>
-            <option value="free" ${p.plano === 'free' ? 'selected' : ''}>Free</option>
-            <option value="mensal" ${p.plano === 'mensal' ? 'selected' : ''}>Mensal</option>
-            <option value="trimestral" ${p.plano === 'trimestral' ? 'selected' : ''}>Trimestral</option>
-            <option value="anual" ${p.plano === 'anual' ? 'selected' : ''}>Anual</option>
-          </select>
-        </div>
-        <label class="check-line"><input type="checkbox" id="usr-liberado-${p.id}" ${p.liberado ? 'checked' : ''}> Acesso liberado</label>
-        <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="salvarUsuario('${p.id}')">Salvar</button>
       </div>`;
   }).join('');
+}
+
+// v16: só o Criador — soma N dias ao teste free do usuário e libera o acesso (plano Free)
+async function concederDiasFree(id){
+  if (!ehCriador(currentProfile)) return;
+  const dias = parseInt(document.getElementById(`usr-dias-${id}`).value, 10);
+  if (!dias || dias < 1){ showToast('Informe quantos dias conceder.'); return; }
+  const alvo = allProfiles.find(x => x.id === id);
+  if (!alvo) return;
+  // parte do vencimento atual se ainda estiver valendo; senão, de hoje
+  const atual = alvo.trial_fim ? new Date(alvo.trial_fim).getTime() : 0;
+  const base = Math.max(Date.now(), atual);
+  const trial_fim = new Date(base + dias * 86400000).toISOString();
+  const payload = { plano: 'free', liberado: true, trial_fim, aviso_pagamento_em: null, aviso_pagamento_plano: null };
+  const { error } = await supabaseClient.from('contas_profiles').update(payload).eq('id', id);
+  if (error){ showToast('Erro ao conceder dias: ' + error.message); return; }
+  showToast(`+${dias} ${dias === 1 ? 'dia' : 'dias'} free concedidos até ${new Date(trial_fim).toLocaleDateString('pt-BR')}.`);
+  await loadUsuarios();
 }
 async function salvarUsuario(id){
   const nome = document.getElementById(`usr-nome-${id}`).value.trim().replace(/\s+/g, ' ');
