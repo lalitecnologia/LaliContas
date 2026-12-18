@@ -662,7 +662,7 @@
 /* =========================================================
    VERSÃO DO APP — aumente esse número a cada atualização
    ========================================================= */
-const APP_VERSION = 'v13';
+const APP_VERSION = 'v14';
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'LaliContas ' + APP_VERSION);
 document.querySelectorAll('.version-tag-top').forEach(el => el.textContent = APP_VERSION);
 
@@ -1335,7 +1335,7 @@ function renderUsuarios(){
         </div>
         ${avisoInfo}${trialInfo}
         <div class="field"><label>Nome completo</label><input type="text" id="usr-nome-${p.id}" maxlength="80" value="${nomeCompletoValido(p.nome) ? escapeHtml(p.nome) : ''}" placeholder="Nome e sobrenome (ainda não informado)"></div>
-        <div class="field"><label>E-mail (login)</label><input type="text" value="${escapeHtml(p.email || '')}" readonly style="opacity:.75;"></div>
+        <div class="field"><label>E-mail (login)</label><input type="email" id="usr-email-${p.id}" maxlength="120" value="${escapeHtml(p.email || '')}"></div>
         <div class="field"><label>CPF</label><input type="text" id="usr-cpf-${p.id}" value="${formatarCpf(p.cpf) || ''}" maxlength="14" inputmode="numeric" oninput="mascaraCpf(this)"></div>
         <div class="field">
           <label>Tipo de conta</label>
@@ -1371,6 +1371,23 @@ async function salvarUsuario(id){
 
   if (cpf && !validarCpf(cpf)){ showToast('CPF inválido para este usuário.'); return; }
 
+  // e-mail (login): o próprio usuário troca pelo fluxo normal (com confirmação); o Criador troca o de outros pelo banco
+  const emailAtual = (allProfiles.find(x => x.id === id)?.email || '').trim();
+  const emailNovo = (document.getElementById(`usr-email-${id}`)?.value || '').trim();
+  let avisoEmail = '';
+  if (emailNovo && emailNovo.toLowerCase() !== emailAtual.toLowerCase()){
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNovo)){ showToast('E-mail inválido.'); return; }
+    if (id === currentUser?.id){
+      const { error: errE } = await supabaseClient.auth.updateUser({ email: emailNovo });
+      if (errE){ showToast('Erro ao trocar o e-mail: ' + errE.message); return; }
+      avisoEmail = ' Confirme a troca do e-mail pelo link enviado.';
+    } else {
+      const { error: errE } = await supabaseClient.rpc('contas_g_admin_alterar_email', { alvo: id, novo_email: emailNovo });
+      if (errE){ showToast('Erro ao trocar o e-mail: ' + errE.message + ' (rode o SQL da v14).'); return; }
+      avisoEmail = ' O e-mail de login dele foi alterado.';
+    }
+  }
+
   const payload = { cpf: cpf || null, tipo, plano, liberado };
   if (nome) payload.nome = nome;
   if (liberado){
@@ -1382,7 +1399,7 @@ async function salvarUsuario(id){
   const { error } = await supabaseClient.from('contas_profiles').update(payload).eq('id', id);
   if (error){ showToast('Erro ao salvar usuário: ' + error.message); return; }
 
-  showToast('Usuário atualizado.');
+  showToast('Usuário atualizado.' + avisoEmail);
   if (id === currentUser?.id){
     currentProfile = { ...currentProfile, ...payload };
     atualizarPlanoPill(currentProfile, tipo === 'C');
